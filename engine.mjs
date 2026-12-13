@@ -185,7 +185,7 @@ export function atrList(candles) {
   return out;
 }
 
-export function buildTrades(sym, candles, funding) {
+export function buildTrades(sym, candles, funding, startMs = 0) {
   const atrs = atrList(candles);
   const idxOf = new Map(candles.map((c, i) => [c.t, i]));
   const trades = [];
@@ -202,6 +202,7 @@ export function buildTrades(sym, candles, funding) {
     if (wd < 1 || wd > 3) continue;
     const cd = candles[i];
     const entryMoment = cd.t + HOUR;
+    if (entryMoment < startMs) continue; // chi tinh lenh do he thong thuc su tao ra sau thoi diem khoi dong
     if (entryMoment <= busyUntil) continue;
     const atr = atrs[i];
     if (!atr || atr <= 0) continue;
@@ -232,12 +233,12 @@ export function buildTrades(sym, candles, funding) {
   return trades;
 }
 
-export function buildStateFromData(dataBySym) {
+export function buildStateFromData(dataBySym, liveStartMs = 0) {
   const coins = [];
   const allTrades = [];
   for (const sym of SYMBOLS) {
     const { candles, funding, premium = {} } = dataBySym[sym];
-    const trades = buildTrades(sym, candles, funding);
+    const trades = buildTrades(sym, candles, funding, liveStartMs);
     const closed = trades.filter(t => t.kind !== "OPEN");
     const open = trades.find(t => t.kind === "OPEN") || null;
     const lastFunding = funding.length ? funding[funding.length - 1] : null;
@@ -260,6 +261,7 @@ export function buildStateFromData(dataBySym) {
   for (const x of nets) { eq += x; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); }
   return {
     generatedAt: Date.now(),
+    liveStart: liveStartMs,
     strategy: "R1 Weekday first-touch funding fade SHORT (Mon-Wed UTC), SL2ATR TP2R",
     stats: {
       closed: closedAll.length,
@@ -274,11 +276,11 @@ export function buildStateFromData(dataBySym) {
   };
 }
 
-export async function computeState() {
+export async function computeState(liveStartMs = 0) {
   const dataBySym = {};
   for (const sym of SYMBOLS) {
     const [candles, funding, premium] = await Promise.all([fetchKlines(sym), fetchFunding(sym), fetchPremium(sym)]);
     dataBySym[sym] = { candles, funding, premium };
   }
-  return buildStateFromData(dataBySym);
+  return buildStateFromData(dataBySym, liveStartMs);
 }

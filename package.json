@@ -1,8 +1,13 @@
 {
-  "name": "r1-weekday-signals",
+  "name": "r1-weekday-bot",
   "version": "1.0.0",
+  "description": "R1 Weekday funding fade bot + dashboard (paper by default, guarded live mode)",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "start": "node server.mjs", "update": "node update.mjs" }
+  "scripts": {
+    "paper": "node bot.mjs",
+    "dashboard": "node server.mjs",
+    "update": "node update.mjs"
+  }
 }

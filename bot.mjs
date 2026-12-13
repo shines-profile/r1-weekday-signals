@@ -138,7 +138,13 @@ function paperCheckExit(sym, candle) {
 // ---------------------- live exit detection ----------------------
 async function liveCheckExit(sym, candle) {
   const pos = positions[sym];
-  if (!pos || pos.mode !== "live") return;
+  if (!pos) return;
+  if (pos.mode === "external") {
+    const ex = await exchangePosition(sym).catch(() => null);
+    if (!ex) { delete positions[sym]; console.log(`[INFO] ${sym}: lenh tren san da dong, bot duoc phep mo lenh moi.`); saveState().catch(() => {}); }
+    return;
+  }
+  if (pos.mode !== "live") return;
   const ex = await exchangePosition(sym).catch(() => null);
   if (ex) return; // lenh van con mo tren san (SL/TP orders tu lam viec)
   const kind = candle.c <= pos.tp ? "TP" : (candle.h >= pos.sl ? "SL" : "CLOSED");
@@ -248,12 +254,18 @@ async function main() {
     const [candles, funding] = await Promise.all([fetchKlines(sym, 45), fetchFunding(sym, 45)]);
     data[sym] = { candles, funding };
     if (live) filters[sym] = await loadFilters(sym);
-    // Khoi phuc trang thai lenh dang mo tu du lieu lich su (chi de quan sat/tranh mo trung)
-    const trades = buildTrades(sym, candles, funding);
-    const open = trades.find(t => t.kind === "OPEN");
-    if (open && !live) {
-      positions[sym] = { mode: "paper", entryRaw: open.entry, sl: open.sl, tp: open.tp, entryTime: open.entryTime, bars: 0 };
-      console.log(`Khoi phuc paper position ${sym}: entry ${open.entry} SL ${open.sl} TP ${open.tp}`);
+    // Khong nhan lenh lich su: paper khoi dong sach, chi ghi nhan tin hieu tu luc chay.
+    // Rieng LIVE: neu san dang co lenh (do nguoi dung dat tay), chan mo lenh moi cho coin do cho toi khi lenh do dong.
+    if (live) {
+      try {
+        const ex = await exchangePosition(sym);
+        if (ex) {
+          positions[sym] = { mode: "external", entryRaw: ex.entryPrice, sl: ex.entryPrice, tp: ex.entryPrice, entryTime: Date.now(), bars: 0 };
+          console.log(`[WARN] ${sym} da co lenh tren san (khong do bot dat) - bot se khong mo them lenh moi cho coin nay.`);
+        }
+      } catch (e) { console.log("Khong kiem tra duoc lenh tren san:", sym, e.message); }
+    } else {
+      console.log(`Paper khoi dong sach cho ${sym}: chi ghi nhan tin hieu tu bay gio.`);
     }
     console.log("Loaded", sym, candles.length, "candles,", funding.length, "funding points");
   }

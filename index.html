@@ -152,7 +152,8 @@ function renderCards() {
     card.className = "card";
     const name = document.createElement("div"); name.className = "coin"; name.textContent = sym;
     const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "price-" + sym; priceEl.textContent = fmtPrice(sym, price);
-    card.append(name, priceEl);
+    const updEl = document.createElement("div"); updEl.className = "note"; updEl.id = "upd-" + sym; updEl.style.marginTop = "0"; updEl.textContent = "Giá trực tiếp: đang kết nối…";
+    card.append(name, priceEl, updEl);
     const badge = document.createElement("div");
     const levels = document.createElement("div"); levels.className = "levels";
     if (coin.openTrade) {
@@ -204,7 +205,7 @@ function renderHistory() {
   list.innerHTML = "";
   const trades = state.data.trades.filter(t => state.filter === "ALL" || t.sym === state.filter);
   if (!trades.length) {
-    const d = document.createElement("div"); d.className = "hrow"; d.textContent = "Chưa có lệnh nào trong mục này.";
+    const d = document.createElement("div"); d.className = "hrow"; d.textContent = "Chưa có lệnh nào do bot tạo. Lịch sử chỉ gồm các lệnh bot thực sự vào từ lúc khởi động.";
     list.appendChild(d); return;
   }
   for (const t of trades) {
@@ -225,26 +226,35 @@ function renderHistory() {
 
 function renderAll() { renderStats(); renderCards(); renderHistory(); }
 
+function fmtMs(ms) {
+  const d = new Date(ms), p = (n, l) => String(n).padStart(l || 2, "0");
+  return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + "." + p(d.getUTCMilliseconds(), 3);
+}
+
 function connectWS() {
-  const url = "wss://fstream.binance.com/stream?streams=btcusdt@kline_1h/xrpusdt@kline_1h";
+  // aggTrade: gia cap nhat theo tung lenh khop tren san, kem timestamp mili-giay goc cua lenh do.
+  const url = "wss://fstream.binance.com/stream?streams=btcusdt@aggTrade/xrpusdt@aggTrade";
   const ws = new WebSocket(url);
   ws.onmessage = (ev) => {
     try {
-      const k = JSON.parse(ev.data).data && JSON.parse(ev.data).data.k;
-      if (!k) return;
-      const sym = k.s;
-      state.prices[sym] = +k.c;
+      const m = JSON.parse(ev.data).data;
+      if (!m || m.e !== "aggTrade") return;
+      const sym = m.s;
+      const price = +m.p;
+      state.prices[sym] = price;
       const el = document.getElementById("price-" + sym);
-      if (el) el.textContent = fmtPrice(sym, +k.c);
+      if (el) el.textContent = fmtPrice(sym, price);
+      const upd = document.getElementById("upd-" + sym);
+      if (upd) upd.textContent = "Giá trực tiếp · cập nhật " + fmtMs(+m.T) + " UTC";
       const coin = state.data && state.data.coins.find(c => c.symbol === sym);
       if (coin && coin.openTrade) {
         const t = coin.openTrade;
         const risk = Math.abs(t.entry - t.sl);
-        const nowR = (t.entry - +k.c) / risk;
+        const nowR = (t.entry - price) / risk;
         const nr = document.getElementById("nowr-" + sym);
         if (nr) nr.textContent = "hiện tại " + nowR.toFixed(2) + "R";
         const bar = document.getElementById("bar-" + sym);
-        if (bar) bar.style.width = Math.max(0, Math.min(100, (t.entry - +k.c) / (t.entry - t.tp) * 100)) + "%";
+        if (bar) bar.style.width = Math.max(0, Math.min(100, (t.entry - price) / (t.entry - t.tp) * 100)) + "%";
       }
     } catch (e) {}
   };

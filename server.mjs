@@ -16,6 +16,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8787;
 const DATA = {};   // sym -> {candles, funding, premium}
+let LIVE_START = 0; // chi ghi nhan lenh do server thuc su tao ra ke tu thoi diem nay
 const LOG = join(HERE, "server_log.jsonl");
 
 async function logLine(obj) {
@@ -23,7 +24,7 @@ async function logLine(obj) {
 }
 
 async function persist() {
-  const state = buildStateFromData(DATA);
+  const state = buildStateFromData(DATA, LIVE_START);
   await writeFile(join(HERE, "data.json"), JSON.stringify(state, null, 1), "utf-8");
   return state;
 }
@@ -92,7 +93,7 @@ async function onCandleClosed(sym, candle) {
   }
   // Tinh lai toan bo trade tu du lieu hien co (chi it ten ngan giay tren 9k nen)
   const prevOpen = (state?.coins || []).find(c => c.symbol === sym)?.openTrade;
-  state = buildStateFromData(DATA);
+  state = buildStateFromData(DATA, LIVE_START);
   await writeFile(join(HERE, "data.json"), JSON.stringify(state, null, 1), "utf-8");
   broadcast({ type: "state", state });
   const coin = state.coins.find(c => c.symbol === sym);
@@ -132,6 +133,12 @@ function connectWS() {
 }
 
 async function main() {
+  try {
+    const prev = JSON.parse(await readFile(join(HERE, "data.json"), "utf-8"));
+    if (prev && prev.liveStart) LIVE_START = prev.liveStart;
+  } catch (e) {}
+  if (!LIVE_START) LIVE_START = Date.now();
+  console.log("LIVE_START =", LIVE_START, new Date(LIVE_START).toISOString(), "(chi ghi nhan lenh tu thoi diem nay)");
   for (const sym of SYMBOLS) {
     const [candles, funding, premium] = await Promise.all([fetchKlines(sym), fetchFunding(sym), fetchPremium(sym)]);
     DATA[sym] = { candles, funding, premium };
@@ -155,7 +162,7 @@ async function main() {
       } else if (req.url.startsWith("/api/state")) {
         // lam tuoi premium (funding ke tiep) truoc khi tra
         for (const sym of SYMBOLS) DATA[sym].premium = await fetchPremium(sym);
-        const s = buildStateFromData(DATA);
+        const s = buildStateFromData(DATA, LIVE_START);
         res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
         res.end(JSON.stringify(s));
       } else if (req.url.startsWith("/data.json")) {
