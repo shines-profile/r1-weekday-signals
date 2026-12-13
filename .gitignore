@@ -1,2 +1,5 @@
 node_modules/
 server_log.jsonl
+bot_signals.jsonl
+bot_trades.jsonl
+bot_state.json
