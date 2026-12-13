@@ -1,12 +1,125 @@
 // Engine R1 Weekday (chay nen boi GitHub Actions moi gio).
 // Logic giong het ban khoa: first-touch funding SHORT, chi Thu Hai-Thu Tu UTC,
 // entry tai close cua nen 1H chua moc funding, SL 2xATR14, TP 2R.
+import { inflateRawSync } from "node:zlib";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 export const THR = 0.0001, SLIP = 0.0002, FEE = 0.0005, SL_MULT = 2.0, TP_R = 2.0, MAX_HOLD = 120;
 export const HOUR = 3600000;
 export const SYMBOLS = ["BTCUSDT", "XRPUSDT"];
 
+// ---------- Binance Vision fallback (khi REST bi chan theo dia ly, vd GitHub runner My) ----------
+const VISION_CACHE = process.env.VISION_CACHE_DIR || join(tmpdir(), "r1vision");
+
+function unzipFirstText(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= 0; i--) { if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error("zip: khong thay EOCD");
+  const cdOffset = buf.readUInt32LE(eocd + 16);
+  const sig = buf.readUInt32LE(cdOffset);
+  if (sig !== 0x02014b50) throw new Error("zip: sai central directory");
+  const method = buf.readUInt16LE(cdOffset + 10);
+  const compSize = buf.readUInt32LE(cdOffset + 20);
+  const nameLen = buf.readUInt16LE(cdOffset + 28);
+  const extraLen = buf.readUInt16LE(cdOffset + 30);
+  const commentLen = buf.readUInt16LE(cdOffset + 32);
+  const localOffset = buf.readUInt32LE(cdOffset + 42);
+  void nameLen; void extraLen; void commentLen;
+  const lName = buf.readUInt16LE(localOffset + 26);
+  const lExtra = buf.readUInt16LE(localOffset + 28);
+  const dataStart = localOffset + 30 + lName + lExtra;
+  const comp = buf.subarray(dataStart, dataStart + compSize);
+  return (method === 8 ? inflateRawSync(comp) : comp).toString("utf-8");
+}
+
+async function fetchVisionText(url, cacheName) {
+  mkdirSync(VISION_CACHE, { recursive: true });
+  const file = join(VISION_CACHE, cacheName);
+  let buf;
+  if (existsSync(file)) {
+    buf = readFileSync(file);
+  } else {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Vision HTTP " + res.status + " " + url);
+    buf = Buffer.from(await res.arrayBuffer());
+    writeFileSync(file, buf);
+  }
+  return unzipFirstText(buf);
+}
+
+function monthList(startMs, endMs) {
+  const out = [];
+  const d = new Date(startMs);
+  let cur = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  while (cur <= endMs) {
+    out.push(cur);
+    const nd = new Date(cur);
+    cur = Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth() + 1, 1);
+  }
+  return out;
+}
+
+async function visionKlines(sym, startMs, endMs) {
+  const map = new Map();
+  const now = Date.now();
+  const addText = (text) => {
+    for (const line of text.split("\n")) {
+      const p = line.split(",");
+      if (!/^\d+$/.test(p[0] || "")) continue;
+      const t = +p[0];
+      if (t < startMs || t > endMs || t + HOUR > now) continue;
+      map.set(t, { t, o: +p[1], h: +p[2], l: +p[3], c: +p[4], v: +p[5], tb: +(p[9] || 0) });
+    }
+  };
+  for (const mStart of monthList(startMs, endMs)) {
+    const md = new Date(mStart);
+    const ym = md.getUTCFullYear() + "-" + String(md.getUTCMonth() + 1).padStart(2, "0");
+    try {
+      addText(await fetchVisionText(
+        "https://data.binance.vision/data/futures/um/monthly/klines/" + sym + "/1h/" + sym + "-1h-" + ym + ".zip",
+        sym + "-1h-" + ym + ".zip"));
+      continue;
+    } catch (e) { /* thu daily ben duoi */ }
+    const daysInMonth = new Date(Date.UTC(md.getUTCFullYear(), md.getUTCMonth() + 1, 0)).getUTCDate();
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dd = new Date(Date.UTC(md.getUTCFullYear(), md.getUTCMonth(), day));
+      if (dd.getTime() > endMs) break;
+      const ds = dd.toISOString().slice(0, 10);
+      try {
+        addText(await fetchVisionText(
+          "https://data.binance.vision/data/futures/um/daily/klines/" + sym + "/1h/" + sym + "-1h-" + ds + ".zip",
+          sym + "-1h-" + ds + ".zip"));
+      } catch (e) {}
+    }
+  }
+  return [...map.values()].sort((a, b) => a.t - b.t);
+}
+
+async function visionFunding(sym, startMs, endMs) {
+  const map = new Map();
+  for (const mStart of monthList(startMs, endMs)) {
+    const md = new Date(mStart);
+    const ym = md.getUTCFullYear() + "-" + String(md.getUTCMonth() + 1).padStart(2, "0");
+    try {
+      const text = await fetchVisionText(
+        "https://data.binance.vision/data/futures/um/monthly/fundingRate/" + sym + "/" + sym + "-fundingRate-" + ym + ".zip",
+        sym + "-fundingRate-" + ym + ".zip");
+      for (const line of text.split("\n")) {
+        const p = line.split(",");
+        if (!/^\d+$/.test(p[0] || "")) continue;
+        const t = +p[0];
+        if (t >= startMs && t <= endMs) map.set(t, +p[2]);
+      }
+    } catch (e) {}
+  }
+  return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([t, rate]) => ({ t, rate }));
+}
+
 export async function fetchKlines(sym) {
   const end = Date.now(), start = end - 380 * 86400000;
+  if (process.env.BINANCE_VISION_ONLY) return visionKlines(sym, start, end);
   const byT = new Map();
   let cur = start;
   while (cur < end) {
@@ -21,11 +134,18 @@ export async function fetchKlines(sym) {
     cur = +rows[rows.length - 1][0] + HOUR;
     if (rows.length < 1500) break;
   }
+  if (byT.size < 1000) {
+    // REST bi chan theo dia ly (vd runner GitHub My tra 451): fallback kho luu tru Vision
+    const vis = await visionKlines(sym, start, end);
+    for (const c of vis) byT.set(c.t, c);
+    if (byT.size < 1000) throw new Error("fetchKlines ca REST lan Vision deu khong du du lieu cho " + sym);
+  }
   return [...byT.values()].sort((a, b) => a.t - b.t);
 }
 
 export async function fetchFunding(sym) {
   const end = Date.now();
+  if (process.env.BINANCE_VISION_ONLY) return visionFunding(sym, end - 380 * 86400000, end);
   let cur = end - 380 * 86400000;
   const seen = new Map();
   for (let k = 0; k < 20; k++) {
@@ -36,6 +156,11 @@ export async function fetchFunding(sym) {
     const nxt = Math.max(...seen.keys()) + 1;
     if (nxt <= cur || rows.length < 1000) break;
     cur = nxt;
+  }
+  if (seen.size < 100) {
+    const vis = await visionFunding(sym, end - 380 * 86400000, end);
+    for (const v of vis) if (!seen.has(v.t)) seen.set(v.t, v.rate);
+    if (seen.size < 100) throw new Error("fetchFunding ca REST lan Vision deu khong du du lieu cho " + sym);
   }
   return [...seen.entries()].sort((a, b) => a[0] - b[0]).map(([t, rate]) => ({ t, rate }));
 }

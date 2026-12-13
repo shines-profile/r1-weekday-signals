@@ -15,6 +15,16 @@ function canonical(s) {
 
 let existing = null;
 try { existing = JSON.parse(await readFile(outPath, "utf-8")); } catch (e) {}
+
+// Chot chan an toan: khong bao gio ghi de du lieu tot bang du lieu rong.
+if (state.stats.closed === 0 && existing && existing.stats && existing.stats.closed > 0) {
+  console.error("ABORT: du lieu moi co 0 lenh trong khi file cu co " + existing.stats.closed + " lenh - giu nguyen file cu.");
+  process.exit(1);
+}
+if (state.coins.some(c => c.price == null)) {
+  console.error("ABORT: thieu gia mot coin - giu nguyen file cu.");
+  process.exit(1);
+}
 if (existing && canonical(existing) === canonical(state)) {
   console.log("data.json unchanged (bo qua ghi/commit):", JSON.stringify(state.stats));
 } else {
