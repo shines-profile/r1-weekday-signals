@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>R1 Weekday — Funding Fade Signals</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#ffffff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#175cd3;--pos:#067647;--neg:#b42318;--warn:#b54708;--chip:#eef2ff;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0c1116;--surface:#141b22;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3540;--accent:#6ea8ff;--pos:#32d583;--neg:#f97066;--warn:#fdb022;--chip:#1d2b45;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1116;--surface:#141b22;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3540;--accent:#6ea8ff;--pos:#32d583;--neg:#f97066;--warn:#fdb022;--chip:#1d2b45;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px}
+main{max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:24px;margin:0;line-height:1.2}
+h2{font-size:17px;margin:6px 0 0}
+.sub{color:var(--muted);font-size:13px;line-height:1.55;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;background:var(--chip);color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:650}
+.badge.warn{background:transparent;color:var(--warn)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);display:inline-block}
+.dot.on{background:var(--pos)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat .k{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.02em}
+.stat .v{font-size:22px;font-weight:760;margin-top:3px;font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:18px}
+.price{font-size:26px;font-weight:780;font-variant-numeric:tabular-nums}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;border-top:1px dashed var(--line);padding-top:8px;font-variant-numeric:tabular-nums}
+.kv span:first-child{color:var(--muted)}
+.kv b{text-align:right}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.signal{border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;background:var(--chip)}
+.signal.active{border:1px solid var(--pos)}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:650;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer}
+button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tblwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--muted);font-weight:650}
+.winbadge,.lossbadge{font-weight:760}
+.winbadge{color:var(--pos)}.lossbadge{color:var(--neg)}
+.foot{color:var(--muted);font-size:12px;line-height:1.6}
+.err{background:var(--surface);border:1px solid var(--neg);border-radius:12px;padding:14px;color:var(--neg);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>R1 Weekday — Funding Fade</h1>
+      <p class="sub">SHORT khi funding Binance chạm trần +0,01% lần đầu (mốc trước thấp hơn ngưỡng), chỉ Thứ Hai–Thứ Tư UTC. BTC + XRP · SL 2×ATR · TP 2R · 1H</p>
+    </div>
+    <div class="badges">
+      <span class="badge"><span class="dot" id="liveDot"></span><span id="liveText">Đang kết nối…</span></span>
+      <span class="badge warn">PROVISIONAL · PAPER — chưa phải lệnh tiền thật</span>
+    </div>
+  </div>
+
+  <div class="err" id="errBox" hidden></div>
+
+  <section class="grid" id="statsGrid" aria-label="Thống kê tổng"></section>
+
+  <section>
+    <h2>Báo lệnh hiện tại</h2>
+    <div class="cards" id="signalCards" style="margin-top:10px"></div>
+  </section>
+
+  <section>
+    <h2>Lịch sử thắng / thua (365 ngày)</h2>
+    <div class="filters" style="margin:10px 0">
+      <button type="button" data-filter="ALL" class="sel">Tất cả</button>
+      <button type="button" data-filter="BTCUSDT">BTC</button>
+      <button type="button" data-filter="XRPUSDT">XRP</button>
+    </div>
+    <div class="tblwrap"><table>
+      <thead><tr><th>Giờ vào UTC</th><th>Giờ thoát UTC</th><th>Coin</th><th>Hướng</th><th>Entry</th><th>SL</th><th>TP</th><th>Giá thoát</th><th>Kết quả</th><th>Loại</th><th>Gross R</th><th>Phí R</th><th>Funding R</th><th>Net R</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table></div>
+  </section>
+
+  <p class="foot">Dữ liệu: Binance Futures USD-M (nến 1H + funding thực tế) tải trực tiếp từ trình duyệt của bạn, cập nhật qua WebSocket. Mô phỏng gồm phí taker 0,05%/chiều, slippage 0,02%/chiều và funding thực nhận/trả trong lúc giữ lệnh. Đây là hệ thống backtest/paper để quan sát — không phải lời khuyên đầu tư. Ngày giao dịch tính theo UTC (Thứ Hai=1 … Thứ Tư=3).</p>
+</main>
+
+<script>
+"use strict";
+const SYMBOLS = ["BTCUSDT", "XRPUSDT"];
+const THR = 0.0001, SLIP = 0.0002, FEE = 0.0005, SL_MULT = 2.0, TP_R = 2.0, MAX_HOLD = 120;
+const HOUR = 3600000;
+const state = { candles: {}, funding: {}, trades: {}, prices: {}, premium: {}, filter: "ALL", wsOk: false };
+
+function fmtPrice(sym, v) { if (v == null || isNaN(v)) return "—"; return v.toLocaleString("en-US", {minimumFractionDigits: sym === "BTCUSDT" ? 2 : 4, maximumFractionDigits: sym === "BTCUSDT" ? 2 : 4}); }
+function fmtR(v) { return (v >= 0 ? "+" : "") + v.toFixed(2) + "R"; }
+function fmtT(ms) { const d = new Date(ms); const p = n => String(n).padStart(2, "0"); return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()); }
+function weekdayUTC(ms) { return new Date(ms).getUTCDay(); } // 0=CN ... 1=T2 ... 3=T4
+
+async function fetchKlines(sym) {
+  const end = Date.now(), start = end - 380 * 86400000;
+  const byT = new Map();
+  let cur = start;
+  while (cur < end) {
+    const url = "https://fapi.binance.com/fapi/v1/klines?symbol=" + sym + "&interval=1h&startTime=" + cur + "&endTime=" + end + "&limit=1500";
+    const rows = await (await fetch(url)).json();
+    if (!Array.isArray(rows) || rows.length === 0) break;
+    const now = Date.now();
+    for (const r of rows) {
+      const t = +r[0];
+      if (t + HOUR <= now) byT.set(t, { t, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] });
+    }
+    cur = +rows[rows.length - 1][0] + HOUR;
+    if (rows.length < 1500) break;
+  }
+  return [...byT.values()].sort((a, b) => a.t - b.t);
+}
+
+async function fetchFunding(sym) {
+  const end = Date.now();
+  let cur = end - 380 * 86400000;
+  const seen = new Map();
+  for (let k = 0; k < 20; k++) {
+    const url = "https://fapi.binance.com/fapi/v1/fundingRate?symbol=" + sym + "&startTime=" + cur + "&endTime=" + end + "&limit=1000";
+    const rows = await (await fetch(url)).json();
+    if (!Array.isArray(rows) || rows.length === 0) break;
+    for (const r of rows) seen.set(+r.fundingTime, +r.fundingRate);
+    const nxt = Math.max(...seen.keys()) + 1;
+    if (nxt <= cur || rows.length < 1000) break;
+    cur = nxt;
+  }
+  return [...seen.entries()].sort((a, b) => a[0] - b[0]).map(([t, rate]) => ({ t, rate }));
+}
+
+function atrList(candles) {
+  const out = []; const trs = []; let prev = null;
+  for (const c of candles) {
+    const tr = prev === null ? c.h - c.l : Math.max(c.h - c.l, Math.abs(c.h - prev), Math.abs(c.l - prev));
+    trs.push(tr);
+    const w = trs.slice(-14);
+    out.push(w.reduce((a, b) => a + b, 0) / w.length);
+    prev = c.c;
+  }
+  return out;
+}
+
+function buildTrades(sym, candles, funding) {
+  const atrs = atrList(candles);
+  const idxOf = new Map(candles.map((c, i) => [c.t, i]));
+  const trades = [];
+  let busyUntil = -1;
+  for (let j = 0; j < funding.length; j++) {
+    const f = funding[j];
+    if (f.rate < THR) continue;
+    const prevRate = j > 0 ? funding[j - 1].rate : 0;
+    if (prevRate >= THR) continue; // first-touch only
+    const openT = Math.floor(f.t / HOUR) * HOUR;
+    const i = idxOf.get(openT);
+    if (i === undefined) continue;
+    const wd = weekdayUTC(openT);
+    if (wd < 1 || wd > 3) continue; // chi Thu Hai-Thu Tu UTC
+    const cd = candles[i];
+    const entryMoment = cd.t + HOUR;
+    if (entryMoment <= busyUntil) continue;
+    const atr = atrs[i];
+    if (!atr || atr <= 0) continue;
+    const sl = cd.c + SL_MULT * atr;
+    const tp = cd.c - TP_R * (sl - cd.c);
+    const entry = cd.c * (1 - SLIP);
+    const risk = Math.abs(entry - sl) || 1e-9;
+    let ep = cd.c, kind = "TIME", et = cd.t + HOUR, hit = false;
+    for (let k = i + 1; k < candles.length && k - i <= MAX_HOLD; k++) {
+      const c2 = candles[k];
+      if (c2.h >= sl) { ep = sl; kind = "SL"; et = c2.t + HOUR; hit = true; break; }
+      if (c2.l <= tp) { ep = tp; kind = "TP"; et = c2.t + HOUR; hit = true; break; }
+      ep = c2.c; et = c2.t + HOUR;
+    }
+    if (!hit && i + 1 < candles.length && (candles.length - 1 - i) < MAX_HOLD) kind = "OPEN";
+    const exitPx = ep * (1 + SLIP);
+    const gross = (entry - exitPx) / risk;
+    const fee = (entry * FEE + exitPx * FEE) / risk;
+    let fundSum = 0;
+    for (const g of funding) { if (g.t > entryMoment && g.t <= et) fundSum += g.rate; }
+    const fundR = fundSum * cd.c / risk;
+    const net = gross - fee + fundR;
+    busyUntil = et;
+    trades.push({ sym, idx: i, fundingTime: f.t, fr: f.rate, entryTime: entryMoment, exitTime: et,
+                  entry: cd.c, sl, tp, exitPrice: ep, kind, gross, fee, fundingR: fundR, net });
+  }
+  return trades;
+}
+
+function openTradeFor(sym) {
+  const ts = state.trades[sym] || [];
+  return ts.find(t => t.kind === "OPEN") || null;
+}
+
+function renderStats() {
+  const all = Object.values(state.trades).flat().filter(t => t.kind !== "OPEN").sort((a, b) => a.exitTime - b.exitTime);
+  const nets = all.map(t => t.net);
+  const wins = nets.filter(x => x > 0);
+  const gp = wins.reduce((a, b) => a + b, 0), gl = -nets.filter(x => x < 0).reduce((a, b) => a + b, 0);
+  const pf = gl > 0 ? gp / gl : Infinity;
+  let eq = 0, peak = 0, dd = 0;
+  for (const x of nets) { eq += x; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); }
+  const cards = [
+    ["Lệnh đã đóng", String(all.length)],
+    ["Thắng", all.length ? Math.round(wins.length / all.length * 100) + "%" : "—"],
+    ["Net R tích lũy", (nets.reduce((a, b) => a + b, 0) >= 0 ? "+" : "") + nets.reduce((a, b) => a + b, 0).toFixed(1) + "R"],
+    ["PF", isFinite(pf) ? pf.toFixed(2) : "—"],
+    ["TB R/lệnh", all.length ? (nets.reduce((a, b) => a + b, 0) / all.length).toFixed(3) + "R" : "—"],
+    ["MaxDD (R)", dd.toFixed(1) + "R"],
+  ];
+  document.getElementById("statsGrid").innerHTML = cards.map(([k, v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+
+function renderCards() {
+  const wrap = document.getElementById("signalCards");
+  wrap.innerHTML = "";
+  const todayWd = weekdayUTC(Date.now());
+  const activeDay = todayWd >= 1 && todayWd <= 3;
+  for (const sym of SYMBOLS) {
+    const price = state.prices[sym];
+    const pm = state.premium[sym] || {};
+    const open = openTradeFor(sym);
+    const last = (state.trades[sym] || []).filter(t => t.kind !== "OPEN").slice(-1)[0];
+    const card = document.createElement("div");
+    card.className = "card";
+    const title = document.createElement("h3");
+    title.textContent = sym === "BTCUSDT" ? "BTCUSDT" : "XRPUSDT";
+    card.appendChild(title);
+    const priceEl = document.createElement("div");
+    priceEl.className = "price";
+    priceEl.textContent = fmtPrice(sym, price);
+    card.appendChild(priceEl);
+    const sig = document.createElement("div");
+    sig.className = "signal" + (open ? " active" : "");
+    if (open) {
+      const risk = Math.abs(open.entry - open.sl);
+      const nowR = price ? (open.entry - price) / risk : 0;
+      sig.textContent = "";
+      const b = document.createElement("b"); b.textContent = "LỆNH PAPER ĐANG MỞ — SHORT"; sig.appendChild(b);
+      sig.appendChild(document.createElement("br"));
+      sig.appendChild(document.createTextNode("Vào lúc " + fmtT(open.entryTime) + " UTC · hiện tại " + nowR.toFixed(2) + "R (chưa gồm phí/funding)"));
+    } else {
+      sig.textContent = activeDay ? "Không có lệnh mở. Tín hiệu được xét tại mỗi mốc funding khi funding chạm trần lần đầu." : "Hôm nay (UTC) không thuộc Thứ Hai–Thứ Tư: hệ thống đứng ngoài.";
+    }
+    card.appendChild(sig);
+    const rows = [];
+    if (open) {
+      rows.push(["Entry", fmtPrice(sym, open.entry)], ["Stop Loss (SL)", fmtPrice(sym, open.sl)], ["Take Profit (TP)", fmtPrice(sym, open.tp)]);
+    } else if (last) {
+      rows.push(["Lệnh gần nhất", fmtT(last.entryTime) + " UTC"], ["Entry", fmtPrice(sym, last.entry)], ["SL", fmtPrice(sym, last.sl)], ["TP", fmtPrice(sym, last.tp)], ["Kết quả gần nhất", (last.net >= 0 ? "+" : "") + last.net.toFixed(2) + "R (" + last.kind + ")"]);
+    }
+    rows.push(["Funding đã chốt gần nhất", pm.lastFundingRate != null ? (pm.lastFundingRate * 100).toFixed(4) + "%" : "—"]);
+    if (pm.nextFundingTime) {
+      const remain = Math.max(0, pm.nextFundingTime - Date.now());
+      const hh = String(Math.floor(remain / 3600000)).padStart(2, "0"), mm = String(Math.floor(remain / 60000) % 60).padStart(2, "0"), ss = String(Math.floor(remain / 1000) % 60).padStart(2, "0");
+      rows.push(["Mốc funding kế", fmtT(pm.nextFundingTime) + " UTC (còn " + hh + ":" + mm + ":" + ss + ")"]);
+    }
+    for (const [k, v] of rows) {
+      const div = document.createElement("div");
+      div.className = "kv";
+      const s1 = document.createElement("span"); s1.textContent = k;
+      const b2 = document.createElement("b"); b2.textContent = v;
+      div.append(s1, b2);
+      card.appendChild(div);
+    }
+    wrap.appendChild(card);
+  }
+}
+
+function renderHistory() {
+  const body = document.getElementById("historyBody");
+  body.innerHTML = "";
+  const all = Object.values(state.trades).flat()
+    .filter(t => state.filter === "ALL" || t.sym === state.filter)
+    .sort((a, b) => b.entryTime - a.entryTime);
+  for (const t of all) {
+    const tr = document.createElement("tr");
+    const cells = [fmtT(t.entryTime), t.kind === "OPEN" ? "—" : fmtT(t.exitTime), t.sym, "SHORT",
+      fmtPrice(t.sym, t.entry), fmtPrice(t.sym, t.sl), fmtPrice(t.sym, t.tp), fmtPrice(t.sym, t.exitPrice),
+      t.kind === "OPEN" ? "OPEN" : (t.net > 0 ? "THẮNG" : "THUA"), t.kind,
+      t.gross.toFixed(2), (-t.fee).toFixed(2), (t.fundingR >= 0 ? "+" : "") + t.fundingR.toFixed(2), (t.net >= 0 ? "+" : "") + t.net.toFixed(2)];
+    cells.forEach((txt, idx) => {
+      const td = document.createElement("td");
+      td.textContent = txt;
+      if (idx === 8) td.className = t.kind === "OPEN" ? "" : (t.net > 0 ? "winbadge" : "lossbadge");
+      if (idx === 13) td.className = t.net > 0 ? "pos" : "neg";
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  }
+  if (!all.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 14; td.textContent = "Chưa có lệnh nào trong bộ lọc này.";
+    tr.appendChild(td); body.appendChild(tr);
+  }
+}
+
+function renderAll() { renderStats(); renderCards(); renderHistory(); }
+
+async function fetchPremium(sym) {
+  try {
+    const r = await (await fetch("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=" + sym)).json();
+    state.premium[sym] = { lastFundingRate: parseFloat(r.lastFundingRate), nextFundingTime: +r.nextFundingTime };
+  } catch (e) { /* giu gia tri cu */ }
+}
+
+async function reloadSymbol(sym) {
+  state.trades[sym] = buildTrades(sym, state.candles[sym], state.funding[sym]);
+}
+
+function connectWS() {
+  const url = "wss://fstream.binance.com/stream?streams=btcusdt@kline_1h/xrpusdt@kline_1h";
+  const ws = new WebSocket(url);
+  ws.onopen = () => { state.wsOk = true; document.getElementById("liveDot").className = "dot on"; document.getElementById("liveText").textContent = "Live · WebSocket Binance"; };
+  ws.onclose = () => { state.wsOk = false; document.getElementById("liveDot").className = "dot"; document.getElementById("liveText").textContent = "Mất kết nối — đang nối lại…"; setTimeout(connectWS, 3000); };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  ws.onmessage = async (ev) => {
+    try {
+      const obj = JSON.parse(ev.data);
+      const k = obj.data && obj.data.k;
+      if (!k) return;
+      const sym = k.s;
+      if (!state.candles[sym]) return;
+      const candle = { t: +k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v };
+      state.prices[sym] = candle.c;
+      const arr = state.candles[sym];
+      if (arr.length && arr[arr.length - 1].t === candle.t) arr[arr.length - 1] = candle;
+      else arr.push(candle);
+      if (k.x) {
+        // nap funding neu co moc settlement trong nen nay
+        try {
+          const rows = await (await fetch("https://fapi.binance.com/fapi/v1/fundingRate?symbol=" + sym + "&startTime=" + candle.t + "&endTime=" + (candle.t + HOUR - 1) + "&limit=10")).json();
+          if (Array.isArray(rows)) {
+            for (const r of rows) {
+              const ft = +r.fundingTime;
+              if (ft >= candle.t && ft < candle.t + HOUR && !state.funding[sym].some(x => x.t === ft)) {
+                state.funding[sym].push({ t: ft, rate: +r.fundingRate });
+                state.funding[sym].sort((a, b) => a.t - b.t);
+              }
+            }
+          }
+        } catch (e) {}
+        await reloadSymbol(sym);
+        renderAll();
+      } else {
+        renderCards();
+      }
+    } catch (e) {}
+  };
+}
+
+async function boot() {
+  try {
+    document.getElementById("liveText").textContent = "Đang tải dữ liệu 365 ngày…";
+    await Promise.all(SYMBOLS.map(async (sym) => {
+      const [candles, funding] = await Promise.all([fetchKlines(sym), fetchFunding(sym)]);
+      state.candles[sym] = candles;
+      state.funding[sym] = funding;
+      state.prices[sym] = candles.length ? candles[candles.length - 1].c : null;
+      state.trades[sym] = buildTrades(sym, candles, funding);
+      await fetchPremium(sym);
+    }));
+    renderAll();
+    connectWS();
+    setInterval(() => { SYMBOLS.forEach(fetchPremium); renderCards(); }, 30000);
+    setInterval(renderCards, 1000);
+  } catch (e) {
+    const box = document.getElementById("errBox");
+    box.hidden = false;
+    box.textContent = "Không tải được dữ liệu Binance. Kiểm tra mạng rồi tải lại trang. (" + e.message + ")";
+    document.getElementById("liveText").textContent = "Lỗi kết nối";
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.querySelectorAll("[data-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.filter = btn.getAttribute("data-filter");
+      document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("sel", b === btn));
+      renderHistory();
+    });
+  });
+}
+
+if (typeof document !== "undefined") { boot(); }
+if (typeof module !== "undefined" && module.exports) { module.exports = { buildTrades, atrList, fetchKlines, fetchFunding }; }
+</script>
+</body>
+</html>
