@@ -1,18 +1,18 @@
 {
- "generatedAt": 1797198433226,
+ "generatedAt": 1797198507242,
  "strategy": "R1 Weekday first-touch funding fade SHORT (Mon-Wed UTC), SL2ATR TP2R",
  "stats": {
-  "closed": 50,
-  "winRate": 58,
-  "netR": 32.43,
-  "pf": 2.44,
-  "avgR": 0.649,
+  "closed": 49,
+  "winRate": 57.1,
+  "netR": 30.52,
+  "pf": 2.35,
+  "avgR": 0.623,
   "maxDDR": 4.4
  },
  "coins": [
   {
    "symbol": "BTCUSDT",
-   "price": 47927.7,
+   "price": 47602.8,
    "openTrade": null,
    "lastTrade": {
     "sym": "BTCUSDT",
@@ -30,52 +30,36 @@
     "fundingR": 0.0339,
     "net": 1.9459
    },
-   "lastFundingRate": -0.0000056,
-   "lastFundingTime": 1797177600000,
-   "nextFundingTime": 1797206400000
+   "lastFundingRate": 0.00003966,
+   "lastFundingTime": 1796054400000,
+   "nextFundingTime": 1796083200000
   },
   {
    "symbol": "XRPUSDT",
-   "price": 0.7903,
+   "price": 0.7772,
    "openTrade": null,
    "lastTrade": {
     "sym": "XRPUSDT",
-    "entryTime": 1796115600000,
-    "exitTime": 1796277600000,
-    "fundingTime": 1796112000000,
+    "entryTime": 1794358800000,
+    "exitTime": 1794625200000,
+    "fundingTime": 1794355200002,
     "fr": 0.0001,
-    "entry": 0.9537,
-    "sl": 0.9701428571428571,
-    "tp": 0.9208142857142858,
-    "exitPrice": 0.9208142857142858,
+    "entry": 1.0514,
+    "sl": 1.0820142857142856,
+    "tp": 0.9901714285714285,
+    "exitPrice": 0.9901714285714285,
     "kind": "TP",
-    "gross": 1.9545,
-    "fee": 0.0563,
-    "fundingR": 0.0106,
-    "net": 1.9087
+    "gross": 1.9731,
+    "fee": 0.0331,
+    "fundingR": 0.0214,
+    "net": 1.9614
    },
-   "lastFundingRate": 0.00001351,
-   "lastFundingTime": 1797177600000,
-   "nextFundingTime": 1797206400000
+   "lastFundingRate": 0.00001357,
+   "lastFundingTime": 1796054400000,
+   "nextFundingTime": 1796083200000
   }
  ],
  "trades": [
-  {
-   "sym": "XRPUSDT",
-   "entryTime": 1796115600000,
-   "exitTime": 1796277600000,
-   "fundingTime": 1796112000000,
-   "fr": 0.0001,
-   "entry": 0.9537,
-   "sl": 0.9701428571428571,
-   "tp": 0.9208142857142858,
-   "exitPrice": 0.9208142857142858,
-   "kind": "TP",
-   "gross": 1.9545,
-   "fee": 0.0563,
-   "fundingR": 0.0106,
-   "net": 1.9087
-  },
   {
    "sym": "XRPUSDT",
    "entryTime": 1794358800000,
