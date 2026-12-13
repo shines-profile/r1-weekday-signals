@@ -243,7 +243,9 @@ async function main() {
   console.log(`R1 Weekday Bot khoi dong: MODE=${MODE} ENV=${ENV} RISK_PCT=${RISK_PCT} LEVERAGE=${LEVERAGE}`);
   if (!live) console.log("PAPER mode: khong dung tien that, khong can API key.");
   for (const sym of SYMBOLS) {
-    const [candles, funding] = await Promise.all([fetchKlines(sym), fetchFunding(sym)]);
+    // Bot chi can du lieu gan day de ra quyet dinh (ATR14 + moc funding truoc do + lenh mo toi da giu 120h).
+    // 45 ngay la du an toan; 380 ngay chi can cho web hien thi lich su/thong ke, khong lam bot tot hon.
+    const [candles, funding] = await Promise.all([fetchKlines(sym, 45), fetchFunding(sym, 45)]);
     data[sym] = { candles, funding };
     if (live) filters[sym] = await loadFilters(sym);
     // Khoi phuc trang thai lenh dang mo tu du lieu lich su (chi de quan sat/tranh mo trung)

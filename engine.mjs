@@ -117,8 +117,8 @@ async function visionFunding(sym, startMs, endMs) {
   return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([t, rate]) => ({ t, rate }));
 }
 
-export async function fetchKlines(sym) {
-  const end = Date.now(), start = end - 380 * 86400000;
+export async function fetchKlines(sym, days = 380) {
+  const end = Date.now(), start = end - days * 86400000;
   if (process.env.BINANCE_VISION_ONLY) return visionKlines(sym, start, end);
   const byT = new Map();
   let cur = start;
@@ -143,10 +143,11 @@ export async function fetchKlines(sym) {
   return [...byT.values()].sort((a, b) => a.t - b.t);
 }
 
-export async function fetchFunding(sym) {
+export async function fetchFunding(sym, days = 380) {
   const end = Date.now();
-  if (process.env.BINANCE_VISION_ONLY) return visionFunding(sym, end - 380 * 86400000, end);
-  let cur = end - 380 * 86400000;
+  const startMs = end - days * 86400000;
+  if (process.env.BINANCE_VISION_ONLY) return visionFunding(sym, startMs, end);
+  let cur = startMs;
   const seen = new Map();
   for (let k = 0; k < 20; k++) {
     const url = "https://fapi.binance.com/fapi/v1/fundingRate?symbol=" + sym + "&startTime=" + cur + "&endTime=" + end + "&limit=1000";
@@ -158,7 +159,7 @@ export async function fetchFunding(sym) {
     cur = nxt;
   }
   if (seen.size < 100) {
-    const vis = await visionFunding(sym, end - 380 * 86400000, end);
+    const vis = await visionFunding(sym, startMs, end);
     for (const v of vis) if (!seen.has(v.t)) seen.set(v.t, v.rate);
     if (seen.size < 100) throw new Error("fetchFunding ca REST lan Vision deu khong du du lieu cho " + sym);
   }
