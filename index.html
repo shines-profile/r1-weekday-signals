@@ -254,6 +254,21 @@ function connectWS() {
 async function boot() {
   try {
     await loadData();
+    if (!location.hostname.endsWith("github.io")) {
+      try {
+        const es = new EventSource("/events");
+        es.onmessage = (ev) => {
+          try {
+            const m = JSON.parse(ev.data);
+            if (m.type === "state" && m.state) {
+              state.data = m.state;
+              for (const c of state.data.coins) if (c.price != null) state.prices[c.symbol] = c.price;
+              renderAll();
+            }
+          } catch (e) {}
+        };
+      } catch (e) {}
+    }
     connectWS();
     setInterval(loadData, 60000);
     setInterval(updateCountdowns, 1000);

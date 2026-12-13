@@ -106,11 +106,11 @@ export function buildTrades(sym, candles, funding) {
   return trades;
 }
 
-export async function computeState() {
+export function buildStateFromData(dataBySym) {
   const coins = [];
   const allTrades = [];
   for (const sym of SYMBOLS) {
-    const [candles, funding, premium] = await Promise.all([fetchKlines(sym), fetchFunding(sym), fetchPremium(sym)]);
+    const { candles, funding, premium = {} } = dataBySym[sym];
     const trades = buildTrades(sym, candles, funding);
     const closed = trades.filter(t => t.kind !== "OPEN");
     const open = trades.find(t => t.kind === "OPEN") || null;
@@ -146,4 +146,13 @@ export async function computeState() {
     coins,
     trades: allTrades.sort((a, b) => b.entryTime - a.entryTime),
   };
+}
+
+export async function computeState() {
+  const dataBySym = {};
+  for (const sym of SYMBOLS) {
+    const [candles, funding, premium] = await Promise.all([fetchKlines(sym), fetchFunding(sym), fetchPremium(sym)]);
+    dataBySym[sym] = { candles, funding, premium };
+  }
+  return buildStateFromData(dataBySym);
 }
