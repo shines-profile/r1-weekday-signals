@@ -63,6 +63,7 @@ button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
     <h1>R1 Weekday — Funding Fade</h1>
     <p class="sub">Đánh SHORT khi funding chạm trần lần đầu, chỉ Thứ Hai–Thứ Tư (UTC). SL 2×ATR · TP 2R.</p>
     <p class="status" id="statusLine">Đang tải dữ liệu…</p>
+    <p class="sub">Máy chủ tự cập nhật mỗi 5 phút trên GitHub — đóng web vẫn chạy.</p>
   </div>
 
   <div class="err" id="errBox" hidden></div>
@@ -84,7 +85,7 @@ button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
     <div class="list" id="historyList"></div>
   </section>
 
-  <p class="foot">Hệ thống tự chạy mỗi giờ trên máy chủ (kể cả khi bạn không mở web): tự lấy dữ liệu Binance, tính tín hiệu mới và cập nhật trang này. Đây là bản paper theo dõi — không phải lời khuyên đầu tư, chưa dùng tiền thật. WebSocket chỉ cập nhật giá trực tiếp trên thẻ coin; tín hiệu và lịch sử do engine nền tính mỗi giờ.</p>
+  <p class="foot">Hệ thống chạy trên GitHub: cứ mỗi 5 phút máy chủ GitHub tự lấy dữ liệu Binance, tính tín hiệu mới và cập nhật trang này — kể cả khi bạn không mở web. Vì GitHub chỉ quét theo chu kỳ 5 phút, tín hiệu có thể xuất hiện chậm vài phút so với lúc nến đóng: khi đó hãy đặt LIMIT tại đúng Entry đã báo thay vì đuổi theo giá thị trường (giá đã chạy xa thì bỏ qua, không đuổi). Đây là bản paper theo dõi — không phải lời khuyên đầu tư, chưa dùng tiền thật. Ngày giao dịch tính theo UTC (Thứ Hai=1 … Thứ Tư=3).</p>
 </main>
 
 <script>
@@ -126,7 +127,7 @@ function renderStats() {
     `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
   const gen = new Date(state.data.generatedAt);
   document.getElementById("statusLine").innerHTML =
-    "Máy chủ tự cập nhật mỗi giờ — lần cập nhật gần nhất: <b>" + gen.toLocaleString("vi-VN") + "</b> · đang xem dữ liệu paper";
+    "GitHub tự cập nhật mỗi 5 phút — lần cập nhật gần nhất: <b>" + gen.toLocaleString("vi-VN") + "</b> · đang xem dữ liệu paper";
 }
 
 function levelRow(label, value, sym, color) {
