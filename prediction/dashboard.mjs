@@ -26,7 +26,7 @@ async function buildState() {
     g.evals += 1;
     if (ev.edgeUp != null) g.bestEdgeUp = g.bestEdgeUp == null ? ev.edgeUp : Math.max(g.bestEdgeUp, ev.edgeUp);
     if (ev.edgeDown != null) g.bestEdgeDown = g.bestEdgeDown == null ? ev.edgeDown : Math.max(g.bestEdgeDown, ev.edgeDown);
-    if (ev.ts >= g.lastTs) { g.lastTs = ev.ts; g.finalAction = ev.action; g.warnings = ev.warnings || []; }
+    if (ev.ts >= g.lastTs) { g.lastTs = ev.ts; g.finalAction = ev.action; g.warnings = ev.warnings || []; if (ev.pUp != null) g.lastPUp = ev.pUp; }
   }
   const tradeByRound = new Map(trades.map(t => [t.roundStart, t]));
   const rounds = [...byRound.values()]

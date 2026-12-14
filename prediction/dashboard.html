@@ -210,8 +210,15 @@ function renderDecision() {
     big.classList.add(dec.side === "UP" ? "up" : "down");
     why.textContent = "Edge vừa đủ ngưỡng; bot chỉ khớp lệnh giấy nếu edge vẫn còn ở lần kiểm tra kế tiếp, hết hạn là tín hiệu bị thu hồi.";
   } else {
-    big.textContent = "CHỜ TÍN HIỆU";
-    why.textContent = reasonText(ev);
+    if (ev && ev.pUp != null) {
+      const lean = ev.pUp >= 0.5 ? "UP" : "DOWN";
+      big.textContent = "DỰ ĐOÁN " + lean + " — CHƯA VÀO LỆNH";
+      big.classList.add(lean === "UP" ? "up" : "down");
+      why.textContent = "P(UP) " + Math.round(ev.pUp * 100) + "% · " + reasonText(ev);
+    } else {
+      big.textContent = "CHỜ TÍN HIỆU";
+      why.textContent = reasonText(ev);
+    }
   }
   const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain";
   priceEl.textContent = fmtPrice(state.spotPrice ?? (state.chainlink ? state.chainlink.price : state.price));
@@ -246,6 +253,9 @@ function renderDecision() {
   const bar = document.createElement("div"); bar.className = "bar";
   const fill = document.createElement("div"); fill.className = "fill"; fill.id = "roundProgress";
   bar.appendChild(fill); hero.appendChild(bar);
+  if (ev && ev.checkpoint) {
+    kv(hero, "Mốc kiểm tra đầu phiên", ev.checkpoint + " · " + ev.action + " · đã qua " + (ev.elapsedSec ?? "—") + "s");
+  }
   if (dec.kind === "OPEN") {
     kv(hero, "Giá mua đã khớp (paper)", Number(dec.t.ask).toFixed(3));
     kv(hero, "Edge lúc vào", (dec.t.edge >= 0 ? "+" : "") + Number(dec.t.edge).toFixed(3));
@@ -287,7 +297,8 @@ function renderRounds() {
     const time = document.createElement("span"); time.className = "t";
     time.textContent = fmtT(g.roundStart) + "–" + fmtT(g.roundStart + 300000) + " UTC";
     const dec = document.createElement("span");
-    dec.textContent = g.outcome === "LIVE" ? "Đang diễn ra" : (g.outcome === "NO_TRADE" ? "Chờ — edge chưa đủ" : "Đã vào lệnh");
+    const leanTxt = g.lastPUp != null ? (" · Lean " + (g.lastPUp >= 0.5 ? "UP" : "DOWN") + " " + Math.round(g.lastPUp * 100) + "%") : "";
+    dec.textContent = (g.outcome === "LIVE" ? "Đang diễn ra" : (g.outcome === "NO_TRADE" ? "Chờ — edge chưa đủ" : "Đã vào lệnh")) + leanTxt;
     dec.style.fontWeight = "700";
     const res = document.createElement("span");
     if (g.outcome === "LIVE") { res.className = "res o"; res.textContent = "ĐANG DIỄN RA"; }
