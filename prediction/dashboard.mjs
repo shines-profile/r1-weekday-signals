@@ -16,7 +16,16 @@ async function readJsonl(name) {
 }
 
 async function buildState() {
-  const [signals, trades, evaluations] = await Promise.all([readJsonl("paper_signals.jsonl"), readJsonl("paper_trades.jsonl"), readJsonl("paper_evaluations.jsonl")]);
+  const [signals, trades, evaluations, predictionsRaw, roundReports] = await Promise.all([readJsonl("paper_signals.jsonl"), readJsonl("paper_trades.jsonl"), readJsonl("paper_evaluations.jsonl"), readJsonl("paper_predictions.jsonl"), readJsonl("paper_round_reports.jsonl")]);
+  // MOT huong duy nhat/phien: PREDICTION dau tien cua moi phien la ban chot; ban ghi trung (do bot cu)
+  // bi bo qua hoan toan de khong bao gio hien thi 2 huong trong cung mot phien.
+  const predByRound = new Map();
+  for (const p of predictionsRaw) {
+    if (p && p.type === "PREDICTION" && p.roundStart != null && !predByRound.has(p.roundStart)) predByRound.set(p.roundStart, p);
+  }
+  const predictions = [...predByRound.values()].sort((a, b) => b.roundStart - a.roundStart);
+  const reportByRound = new Map();
+  for (const r of roundReports) if (r && r.roundStart != null) reportByRound.set(r.roundStart, r);
   // Bao cao tung phien: gom cac lan danh gia theo roundStart (ke ca NO_TRADE)
   const byRound = new Map();
   for (const ev of evaluations) {
@@ -31,15 +40,33 @@ async function buildState() {
     if (g.earlyPUp == null && ev.elapsedSec != null && ev.elapsedSec >= 60 && ev.pUp != null) g.earlyPUp = ev.pUp;
   }
   const tradeByRound = new Map(trades.map(t => [t.roundStart, t]));
+  // Hop nhat cac phien co PREDICTION chot ke ca khi chua co evaluation trong bo nho lich su gan day.
+  for (const p of predictions) {
+    if (!byRound.has(p.roundStart)) {
+      byRound.set(p.roundStart, { roundStart: p.roundStart, evals: 0, bestEdgeUp: p.edgeUp ?? null, bestEdgeDown: p.edgeDown ?? null, finalAction: null, lastTs: p.issuedAt || 0, warnings: p.warnings || [] });
+    }
+  }
   const rounds = [...byRound.values()]
     .sort((a, b) => b.roundStart - a.roundStart)
     .slice(0, 48)
     .map(g => {
       const tr = tradeByRound.get(g.roundStart);
+      const frozen = predByRound.get(g.roundStart) || null;
+      const rep = reportByRound.get(g.roundStart) || null;
       const ended = g.roundStart + 300000 <= Date.now();
+      const roundOutcome = tr ? tr.label : (rep?.outcomeProxy || null);
+      const leanFrozen = frozen?.lean ?? null;
       return {
         ...g,
-        outcome: tr ? tr.label : (ended ? "NO_TRADE" : "LIVE"),
+        frozen,
+        leanFrozen,
+        pUpFrozen: frozen?.pUp ?? null,
+        signalSide: frozen?.signalSide ?? null,
+        signalAsk: frozen?.signalAsk ?? null,
+        signalEdge: frozen?.signalEdge ?? null,
+        roundOutcome,
+        correctLean: roundOutcome && leanFrozen ? (leanFrozen === roundOutcome) : null,
+        outcome: !ended && !tr ? "LIVE" : (tr ? tr.label : (roundOutcome || (frozen ? "CHUA_KET_QUA" : "NO_TRADE"))),
         pnlTokens: tr ? tr.pnlTokens : null,
       };
     });
@@ -56,6 +83,9 @@ async function buildState() {
     activeAlerts,
     rounds,
     lastEvaluation: evaluations.length ? evaluations[evaluations.length - 1] : null,
+    predictions,
+    lastPrediction: predictions.length ? predictions[0] : null,
+    predictionsCount: predictions.length,
     evaluationsCount: evaluations.length,
     signalsCount: signals.length,
     signals: signals.slice(-50),

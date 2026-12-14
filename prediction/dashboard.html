@@ -65,8 +65,8 @@ main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
   <section class="frame" id="signalCard" aria-label="Tín hiệu hiện tại"></section>
 
   <section class="frame" aria-label="Lịch sử lệnh">
-    <div class="histhead"><h2>Lịch sử lệnh bot tạo</h2><span class="histstats" id="histStats"></span></div>
-    <div class="list" id="historyList" style="margin-top:6px"></div>
+    <div class="histhead"><h2>Lịch sử phân tích theo phiên</h2><span class="histstats" id="histStats"></span></div>
+    <div class="list" id="roundsList" style="margin-top:6px"></div>
   </section>
 </main>
 
@@ -107,9 +107,8 @@ function reasonText(ev) {
 }
 
 function currentDecision(d) {
-  if (d.open && d.open.length) return { kind: "OPEN", side: d.open[0].side, t: d.open[0] };
-  const act = (d.activeAlerts || [])[0];
-  if (act) return { kind: "ALERT", side: act.side, t: act };
+  // Chi co MOT nguon su that: PREDICTION da chot cua phien hien tai. Khong con lenh gia mao/alert
+  // dang troi — chinh chung la nguyen nhan 1 phien xuat hien 2 huong UP/DOWN khac nhau.
   return { kind: "NONE", side: "NO_TRADE", ev: d.lastEvaluation };
 }
 
@@ -120,38 +119,31 @@ function renderSignal() {
   const dec = currentDecision(d);
   const ev = d.lastEvaluation;
   const curRound = Math.floor(Date.now() / 300000) * 300000;
-  const pred = d.lastPrediction && d.lastPrediction.roundStart === curRound ? d.lastPrediction : null;
+  const pred = ((d.predictions || []).find(p => p && p.roundStart === curRound)
+    || (d.lastPrediction && d.lastPrediction.roundStart === curRound ? d.lastPrediction : null));
 
   const big = document.createElement("div");
   big.className = "big";
   const why = document.createElement("div");
   why.className = "why";
   let pUp = null;
-  if (dec.kind === "OPEN") {
-    big.textContent = "ĐANG MỞ " + dec.side + " (PAPER)";
-    big.classList.add(dec.side === "UP" ? "up" : "down");
-    why.textContent = "Đã vào lệnh giấy tại giá mua " + Number(dec.t.ask).toFixed(3) + " · chờ quyết toán khi vòng kết thúc.";
-    pUp = dec.t.pUp;
-  } else if (dec.kind === "ALERT") {
-    big.textContent = "TÍN HIỆU " + dec.side;
-    big.classList.add(dec.side === "UP" ? "up" : "down");
-    why.textContent = "Edge vừa đủ ngưỡng; bot chỉ khớp lệnh giấy nếu edge còn ở lần kiểm tra kế tiếp.";
-    pUp = dec.t.pUp;
-  } else if (pred && pred.pUp != null) {
-    const lean = pred.pUp >= 0.5 ? "UP" : "DOWN";
-    big.textContent = "DỰ ĐOÁN " + lean;
-    big.classList.add(lean === "UP" ? "up" : "down");
-    why.textContent = "Chốt lúc +" + pred.elapsedSec + "s đầu phiên · " + reasonText(ev);
+  if (pred && pred.pUp != null) {
+    // Mot huong duy nhat cho ca phien, chot +60s: co edge dung phia lean -> BAO LENH (dung huong do);
+    // khong du -> chi la DU DOAN + NO TRADE. Khong co lenh mo phong nao chen vao giua phien nua.
+    const lean = pred.lean || (pred.pUp >= 0.5 ? "UP" : "DOWN");
+    if (pred.signalSide) {
+      big.textContent = "BÁO LỆNH " + pred.signalSide;
+      big.classList.add(pred.signalSide === "UP" ? "up" : "down");
+      why.textContent = "Chốt lúc +" + Math.round(pred.elapsedSec ?? 60) + "s đầu phiên · giá mua " + Number(pred.signalAsk).toFixed(3) + " · edge " + Number(pred.signalEdge).toFixed(3);
+    } else {
+      big.textContent = "DỰ ĐOÁN " + lean + " · NO TRADE";
+      big.classList.add(lean === "UP" ? "up" : "down");
+      why.textContent = "";
+    }
     pUp = pred.pUp;
-  } else if (ev && ev.pUp != null) {
-    const lean = ev.pUp >= 0.5 ? "UP" : "DOWN";
-    big.textContent = "DỰ ĐOÁN " + lean;
-    big.classList.add(lean === "UP" ? "up" : "down");
-    why.textContent = "P(UP) " + Math.round(ev.pUp * 100) + "% · " + reasonText(ev);
-    pUp = ev.pUp;
   } else {
-    big.textContent = "CHỜ TÍN HIỆU";
-    why.textContent = reasonText(ev);
+    big.textContent = "ĐANG PHÂN TÍCH";
+    why.textContent = "";
   }
 
   const priceEl = document.createElement("div");
@@ -179,7 +171,7 @@ function renderSignal() {
   lDown.textContent = "DOWN " + (pUp != null ? Math.round((1 - pUp) * 100) + "%" : "—");
   const lUp = document.createElement("span"); lUp.style.color = "var(--pos)";
   lUp.textContent = "UP " + (pUp != null ? Math.round(pUp * 100) + "%" : "—");
-  lab.append(lDown, lUp);
+  lab.append(lUp, lDown);
   card.append(bar, lab);
 
   const asks = document.createElement("div");
@@ -191,8 +183,8 @@ function renderSignal() {
     box.append(k, v); return box;
   };
   asks.append(
-    mkAsk("Mua UP", (dec.kind === "OPEN" && dec.side === "UP") ? Number(dec.t.ask).toFixed(3) : (ev && ev.upAsk != null ? Number(ev.upAsk).toFixed(3) : "—")),
-    mkAsk("Mua DOWN", (dec.kind === "OPEN" && dec.side === "DOWN") ? Number(dec.t.ask).toFixed(3) : (ev && ev.downAsk != null ? Number(ev.downAsk).toFixed(3) : "—")),
+    mkAsk("Mua UP", pred && pred.upAsk != null ? Number(pred.upAsk).toFixed(3) : (ev && ev.upAsk != null ? Number(ev.upAsk).toFixed(3) : "—")),
+    mkAsk("Mua DOWN", pred && pred.downAsk != null ? Number(pred.downAsk).toFixed(3) : (ev && ev.downAsk != null ? Number(ev.downAsk).toFixed(3) : "—")),
   );
   card.appendChild(asks);
 
@@ -202,11 +194,41 @@ function renderSignal() {
   roundLine.id = "roundCountdown";
   roundLine.textContent = "Vòng " + fmtT(curRound) + "–" + fmtT(curRound + 300000) + " UTC · còn " + fmtDur(curRound + 300000 - Date.now());
   card.appendChild(roundLine);
-  if (dec.kind === "ALERT") {
-    const exp = document.createElement("div");
-    exp.className = "upd";
-    exp.textContent = "Tín hiệu hết hạn lúc " + fmtT(dec.t.expiresAt) + " UTC";
-    card.appendChild(exp);
+}
+
+function renderRounds() {
+  const list = document.getElementById("roundsList");
+  if (!list) return;
+  list.innerHTML = "";
+  const rounds = state.data.rounds || [];
+  document.getElementById("histStats").textContent = rounds.length ? ("đã ghi " + rounds.length + " phiên gần nhất") : "";
+  if (!rounds.length) {
+    const d = document.createElement("div"); d.className = "hrow";
+    d.textContent = "Bot chưa ghi nhận phiên nào. Mỗi phiên 5 phút sẽ có một dòng tại đây kể cả khi NO TRADE.";
+    list.appendChild(d);
+    return;
+  }
+  for (const g of rounds) {
+    const row = document.createElement("div"); row.className = "hrow";
+    const time = document.createElement("span"); time.className = "t";
+    time.textContent = fmtT(g.roundStart) + "–" + fmtT(g.roundStart + 300000) + " UTC";
+    const lean = document.createElement("span"); lean.style.fontWeight = "700";
+    const sigTxt = g.signalSide ? ("Báo " + g.signalSide + (g.signalAsk != null ? " @" + Number(g.signalAsk).toFixed(3) : "")) : (g.frozen ? "NO TRADE" : null);
+    const leanName = g.leanFrozen || (g.pUpFrozen != null ? (g.pUpFrozen >= 0.5 ? "UP" : "DOWN") : null);
+    const leanP = g.pUpFrozen ?? g.earlyPUp ?? g.lastPUp;
+    lean.textContent = leanName ? ("Dự đoán " + leanName + (leanP != null ? " " + Math.round(leanP * 100) + "%" : "") + (sigTxt ? " · " + sigTxt : "")) : "Chưa rõ xu hướng";
+    if (leanName) lean.style.color = leanName === "UP" ? "var(--pos)" : "var(--neg)";
+    const edge = document.createElement("span"); edge.className = "p";
+    edge.textContent = g.signalEdge != null ? ("Edge lúc chốt " + Number(g.signalEdge).toFixed(3)) : "";
+    const res = document.createElement("span");
+    if (g.outcome === "LIVE") { res.className = "res o"; res.textContent = "ĐANG DIỄN RA"; }
+    else if (g.signalSide && g.pnlTokens != null && g.pnlTokens > 0) { res.className = "res w"; res.textContent = "BÁO ĐÚNG +" + Number(g.pnlTokens).toFixed(2); }
+    else if (g.signalSide && g.pnlTokens != null && g.pnlTokens < 0) { res.className = "res l"; res.textContent = "BÁO SAI " + Number(g.pnlTokens).toFixed(2); }
+    else if (g.roundOutcome && g.correctLean != null) { res.className = "res " + (g.correctLean ? "w" : "l"); res.textContent = (g.correctLean ? "Dự đoán ĐÚNG" : "Dự đoán SAI") + " · KQ " + g.roundOutcome; }
+    else if (!g.frozen) { res.className = "res o"; res.textContent = "NO TRADE"; }
+    else { res.className = "res o"; res.textContent = "CHƯA KẾT QUẢ"; }
+    row.append(time, lean, edge, res);
+    list.appendChild(row);
   }
 }
 
@@ -245,7 +267,7 @@ function render() {
   document.getElementById("statusLine").textContent =
     "Cập nhật " + new Date(state.data.generatedAt).toLocaleString("vi-VN");
   renderSignal();
-  renderHistory();
+  renderRounds();
 }
 
 async function loadData() {

@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // -*- coding: utf-8 -*-
 /**
- * 5M-DP Paper Bot — Binance Prediction BTC Up/Down 5 phut.
- * Mac dinh PAPER thuan: chi ghi nhan tin hieu va lenh gia mao (khong tien that).
- * - Co BINANCE_API_KEY/SECRET (chi-doc, dat trong bien moi truong local): lay gia token
- *   UP/DOWN that tu order-book, vao lenh gia mao tai best ask.
- * - Chua co khoa: che do SIMULATED dung gia Spot/Chainlink on-chain + gia thi truong mo phong
- *   theo bien dong 24h — moi ghi deu gan nhan SIMULATED, khong phai gia that.
- * LIVE dat lenh that CHUA duoc cai dat (can xac minh API dat lenh vi du truoc): MODE=live se tu choi chay.
- * Phuong phap giu nguyen nhu da khoa: first-touch khong ap dung o day; day la he thong rieng cho Prediction:
- * quyet dinh tai moi thoi diem trong vong dua tren P(UP) so voi best ask tru phi, du lieu thieu/loi -> NO TRADE.
+ * 5M-DP SIGNAL BOT — Binance Prediction BTC Up/Down 5 phut. CHI BAO LENH, khong mo lenh mo phong.
+ * Nguyen tac co dinh (theo yeu cau nguoi dung):
+ * - Moi phien 5 phut chi co MOT huong duy nhat, chot tai moc +60s dau phien tu phan tich tai luc do.
+ * - Huong chot = lean cua mo hinh (pUp>=0.5 -> UP, nguoc lai -> DOWN). Chi BAO LENH khi edge cua
+ *   dung phia lean do vuot nguong; edge phia nguoc lai thi NO TRADE (khong bao gio 1 phien 2 huong).
+ * - Sau +60s khong chot lai, khong doi huong, khong mo lenh giay. Du lieu moi phien chi dung lai
+ *   de danh gia dung/sai cua tin hieu da bao khi phien ket thuc.
+ * - Khởi động lại giữa phiên KHÔNG chốt lại: danh sách phiên đã chốt được nạp từ paper_predictions.jsonl.
+ * - Co BINANCE_API_KEY/SECRET (chi-doc): lay gia token UP/DOWN that; chua co khoa: SIMULATED
+ *   (gia mo phong theo bien dong 24h, gan nhan SIMULATED ro rang).
+ * LIVE dat lenh that CHUA duoc cai dat: MODE=live se tu choi chay.
  */
 import { createHmac, randomUUID } from "node:crypto";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
@@ -28,20 +30,49 @@ const SLIP_ALLOW = parseFloat(process.env.SLIP_ALLOW || "0.01");
 const ROUND_MS = 300000;
 const SIGNALS = join(HERE, "paper_signals.jsonl");
 const EVALUATIONS = join(HERE, "paper_evaluations.jsonl");
+const PREDICTIONS = join(HERE, "paper_predictions.jsonl");
 const ROUND_REPORTS = join(HERE, "paper_round_reports.jsonl");
 const TRADES = join(HERE, "paper_trades.jsonl");
 const STATEF = join(HERE, "paper_state.json");
 const ALERTS_STATE = join(HERE, "paper_alerts_state.json");
 const API_MODE = Boolean(API_KEY && API_SECRET);
+const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+const TELEGRAM_CHAT = process.env.TELEGRAM_CHAT_ID || "";
+
+async function telegramNotify(text) {
+  if (!TELEGRAM_TOKEN || !TELEGRAM_CHAT) return;
+  try {
+    await fetch("https://api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT, text, disable_web_page_preview: true }),
+    });
+  } catch (e) { console.log("telegram loi:", e.message); }
+}
 
 if (MODE === "live") {
   console.error("LIVE chua duoc cai dat cho Prediction (can xac minh API dat lenh/vi truoc khi dung tien that). Bot tu choi chay live.");
   process.exit(3);
 }
 
-let openPos = {};          // roundStart -> position
-let alerts = {};           // roundStart -> active alert (signalId/expiresAt/status)
+let openPos = {};          // roundStart -> tin hieu da bao (chi de cham diem khi phien ket thuc)
+let alerts = {};           // (ke thua cu, khong con dung de bao lenh)
+let predictionByRound = new Map(); // roundStart -> PREDICTION dau tien (chot co dinh, khong ghi de)
 let curRoundStats = null;  // tong hop theo phien de bao cao cuoi moi vong 5 phut
+
+async function loadPredictionsIndex() {
+  try {
+    const txt = await readFile(PREDICTIONS, "utf-8");
+    for (const line of txt.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const r = JSON.parse(line);
+        if (r.type === "PREDICTION" && r.roundStart != null && !predictionByRound.has(r.roundStart)) {
+          predictionByRound.set(r.roundStart, r);
+        }
+      } catch (e) {}
+    }
+  } catch (e) {}
+}
 let spotCache = { at: 0, candles: [] };
 let futCache = { at: 0, candles: [] };
 let sigmaCache = { at: 0, value: null };
@@ -170,7 +201,7 @@ async function settlePosition(roundStart) {
     predictionError: (label === "UP" || label === "DOWN") && pos.pUp != null ? +(pos.pUp - (label === "UP" ? 1 : 0)).toFixed(4) : null,
   };
   await logLine(TRADES, rec);
-  console.log(`[PAPER CLOSE] round ${new Date(roundStart).toISOString()} ${pos.side} ${label} pnl ${pnl >= 0 ? "+" : ""}${pnl.toFixed(3)} tokens (${pos.mode})`);
+  console.log(`[CHAM DIEM TIN HIEU] round ${new Date(roundStart).toISOString()} bao=${pos.side} ketqua=${label} pnlTokens ${pnl >= 0 ? "+" : ""}${pnl.toFixed(3)} (${pos.mode})`);
   delete openPos[roundStart];
   await saveState();
 }
@@ -184,19 +215,26 @@ async function emitRoundReport(stats) {
     if (lastC) endPrice = lastC.c;
   } catch (e) {}
   const outcome = endPrice == null || stats.strike == null ? null : (endPrice >= stats.strike ? "UP" : "DOWN");
-  const lean = stats.lastPUp == null ? null : (stats.lastPUp >= 0.5 ? "UP" : "DOWN");
+  // Lean cua phien LUON la huong da chot +60s (khong dung pUp cuoi phien — do la nguyen nhan 1 phien 2 huong).
+  const frozen = predictionByRound.get(stats.roundStart);
+  const lean = frozen?.lean ?? stats.frozenLean ?? (stats.lastPUp == null ? null : (stats.lastPUp >= 0.5 ? "UP" : "DOWN"));
+  const pUpFinal = frozen?.pUp ?? stats.frozenPUp ?? stats.lastPUp;
   const rec = {
     type: "ROUND_REPORT", roundStart: stats.roundStart, roundEnd: stats.roundStart + ROUND_MS,
     strike: stats.strike, evals: stats.evals,
     bestEdgeUp: stats.bestEdgeUp, bestEdgeDown: stats.bestEdgeDown,
-    lean, pUpFinal: stats.lastPUp,
-    actionTaken: stats.opened ? "OPENED" : "NO_TRADE",
+    lean, pUpFinal, frozen: true,
+    signalSide: frozen?.signalSide ?? null,
+    actionTaken: frozen?.signalSide ? "SIGNAL_" + frozen.signalSide : "NO_TRADE",
     endPriceProxy: endPrice, outcomeProxy: outcome,
     correctLean: outcome && lean ? (lean === outcome) : null,
     reportedAt: Date.now(),
   };
   await logLine(ROUND_REPORTS, rec);
-  console.log(`[ROUND REPORT] ${new Date(stats.roundStart).toISOString().slice(11, 16)} lean=${lean || "—"} pUp=${stats.lastPUp != null ? stats.lastPUp.toFixed(3) : "—"} bestEdgeUp=${stats.bestEdgeUp ?? "—"} bestEdgeDown=${stats.bestEdgeDown ?? "—"} action=${rec.actionTaken} outcomeProxy=${outcome || "—"} correctLean=${rec.correctLean}`);
+  console.log(`[ROUND REPORT] ${new Date(stats.roundStart).toISOString().slice(11, 16)} lean(chot+60s)=${lean || "—"} pUp=${pUpFinal != null ? pUpFinal.toFixed(3) : "—"} action=${rec.actionTaken} outcomeProxy=${outcome || "—"} correctLean=${rec.correctLean}`);
+  if (process.env.TELEGRAM_ROUND_REPORTS === "1") {
+    await telegramNotify(`5M-DP ROUND ${new Date(stats.roundStart).toISOString().slice(11, 16)} lean=${lean || "—"} pUp=${pUpFinal != null ? pUpFinal.toFixed(3) : "—"} action=${rec.actionTaken} outcome=${outcome || "—"} correctLean=${rec.correctLean}`);
+  }
 }
 
 async function poll() {
@@ -276,76 +314,90 @@ async function poll() {
   const decision = decide({ pUp, upAsk, downAsk, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW, edgeThreshold: EDGE_THR, dataQuality: quality });
   const warnings = classifyWarnings({ pUp, upAsk, downAsk, upBid, downBid, feats, quality });
   if (decision.action === "NO_TRADE" && !warnings.includes("NO_EDGE")) warnings.push("NO_EDGE");
+  const elapsedSec = Math.round((now - roundStart) / 1000);
+  // MOT huong duy nhat cho moi phien: chot tai poll dau tien tu +60s, ghi vao predictionByRound
+  // (va xuong file). Khoi dong lai giua phien se nap lai tu file nen KHONG bao gio chot lan 2.
+  const existingPred = predictionByRound.get(roundStart);
+  if (existingPred && !curRoundStats.frozenLean) {
+    curRoundStats.frozenLean = existingPred.lean;
+    curRoundStats.frozenPUp = existingPred.pUp;
+  }
+  const isEarlyCheckpoint = elapsedSec >= 60 && !existingPred && !curRoundStats.earlyLogged;
   await logLine(EVALUATIONS, {
     ts: now, roundStart, S, strike, pUp, upAsk, downAsk,
     edgeUp: decision.edgeUp, edgeDown: decision.edgeDown,
     action: decision.action, reasons: decision.reasons, warnings, mode,
     priceSource: und.source, chainlinkPrice: und.chainlinkPrice ?? null,
+    elapsedSec, checkpoint: isEarlyCheckpoint ? "EARLY_" + elapsedSec + "S" : null,
+    frozenLean: curRoundStats.frozenLean ?? (!!existingPred ? existingPred.lean : null),
     features: feats,
   });
+  if (isEarlyCheckpoint) {
+    curRoundStats.earlyLogged = true;
+    const lean = pUp >= 0.5 ? "UP" : "DOWN";
+    curRoundStats.frozenLean = lean;
+    curRoundStats.frozenPUp = pUp;
+    // Bao lenh chi khi edge cua DUNG phia lean vuot nguong. Edge phia nguoc lai -> NO TRADE,
+    // tuyet doi khong bao lenh nguoc huong du doan da chot trong cung mot phien.
+    const leanEdge = lean === "UP" ? decision.edgeUp : decision.edgeDown;
+    const leanAsk = lean === "UP" ? upAsk : downAsk;
+    const signalSide = (decision.action === lean && leanEdge != null && leanEdge >= EDGE_THR) ? lean : null;
+    const signalReason = signalSide ? null
+      : (decision.action === lean ? "edge_below_threshold"
+        : decision.action === "NO_TRADE" ? "edge_below_threshold" : "edge_opposite_side_not_taken");
+    const rec = {
+      type: "PREDICTION", roundId: topicId || roundStart, topicId, roundStart,
+      issuedAt: now, elapsedSec, lean, pUp,
+      strike, S, upAsk, downAsk, edgeUp: decision.edgeUp, edgeDown: decision.edgeDown,
+      actionAtIssue: decision.action, signalSide, signalAsk: signalSide ? leanAsk : null,
+      signalEdge: signalSide ? leanEdge : null, signalReason,
+      warnings, mode, priceSource: und.source,
+      chainlinkPrice: und.chainlinkPrice ?? null, features: feats, frozen: true,
+    };
+    predictionByRound.set(roundStart, rec);
+    await logLine(PREDICTIONS, rec);
+    console.log(`[PREDICTION CHOT +${elapsedSec}s] ${lean} pUp=${pUp?.toFixed(3)} signal=${signalSide || "NO_TRADE"} (${signalReason || "edge dung nguong"})`);
+    if (signalSide) {
+      // Ghi dung MOT dong SIGNAL cho phien (khong ALERT/FILL/REVOKED nua) + giu de cham diem cuoi phien.
+      const signalId = randomUUID();
+      await logLine(SIGNALS, {
+        type: "SIGNAL", roundStart, signalId, side: signalSide, ask: leanAsk, edge: leanEdge,
+        pUp, issuedAt: now, elapsedSec, expiresAt: roundEnd, mode, priceSource: und.source,
+      });
+      openPos[roundStart] = {
+        mode, topicId, side: signalSide, ask: leanAsk, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW,
+        strike, endMs: roundEnd, entryTime: now, entryPriceAtSignal: S, lastUnderlying: S,
+        pUp, edge: leanEdge, signalId,
+      };
+      curRoundStats.opened = true;
+      await saveState();
+      console.log(`[BAO LENH] ${signalSide} ask=${leanAsk?.toFixed(3)} edge=${leanEdge?.toFixed(3)} pUp=${pUp?.toFixed(3)} (${mode})`);
+    }
+    await telegramNotify(signalSide
+      ? `5M-DP BAO LENH ${signalSide} | mua luc chot ${leanAsk?.toFixed(3)} | P(UP) ${pUp?.toFixed(3)} | edge ${leanEdge?.toFixed(3)} | round ${new Date(roundStart).toISOString().slice(11, 16)}`
+      : `5M-DP DU DOAN ${lean} P(UP)=${pUp?.toFixed(3)} NO TRADE | round ${new Date(roundStart).toISOString().slice(11, 16)}`);
+  }
 
-  // Vong doi tin hieu: ALERT (phat hanh) -> FILL (paper) khi edge van dung o poll ke tiep;
-  // mat edge hoac qua han -> REVOKED/EXPIRED, khong de tin hieu cu bi nham la tin hieu moi.
   curRoundStats.evals += 1;
   curRoundStats.lastPUp = pUp;
   curRoundStats.strike = strike;
   if (decision.edgeUp != null) curRoundStats.bestEdgeUp = curRoundStats.bestEdgeUp == null ? decision.edgeUp : Math.max(curRoundStats.bestEdgeUp, decision.edgeUp);
   if (decision.edgeDown != null) curRoundStats.bestEdgeDown = curRoundStats.bestEdgeDown == null ? decision.edgeDown : Math.max(curRoundStats.bestEdgeDown, decision.edgeDown);
   if (openPos[roundStart]) curRoundStats.opened = true;
-  let alert = alerts[roundStart];
-  if (alert && alert.status === "ACTIVE" && decision.action !== "NO_TRADE" && alert.side !== decision.action) {
-    alert.status = "REVOKED";
-    await logLine(SIGNALS, { type: "ALERT_REVOKED", roundStart, signalId: alert.signalId, side: alert.side, at: now, reasons: ["side_changed"], warnings });
-    console.log(`[ALERT REVOKED] round ${new Date(roundStart).toISOString()} signal ${alert.signalId} (doi chieu)`);
-    delete alerts[roundStart];
-    alert = null;
-  }
-  if (decision.action !== "NO_TRADE" && !openPos[roundStart]) {
-    const ask = decision.action === "UP" ? upAsk : downAsk;
-    const edgeNow = decision.action === "UP" ? decision.edgeUp : decision.edgeDown;
-    if (!alert) {
-      alert = {
-        signalId: randomUUID(), roundId: topicId || roundStart, topicId,
-        side: decision.action, issuedAt: now,
-        expiresAt: Math.min(roundEnd, now + 120000),
-        ask, pUp, edge: edgeNow, status: "ACTIVE", mode,
-      };
-      alerts[roundStart] = alert;
-      await logLine(SIGNALS, { type: "ALERT", roundStart, ...alert, features: feats, priceSource: und.source, warnings });
-      console.log(`[ALERT ${mode}] ${alert.side} round ${new Date(roundStart).toISOString()} ask=${ask.toFixed(3)} pUp=${pUp?.toFixed(3)} edge=${edgeNow?.toFixed(3)} expires=${new Date(alert.expiresAt).toISOString()}`);
-      await saveAlerts();
-    } else if (alert.status === "ACTIVE" && now - alert.issuedAt >= 5000 && now <= alert.expiresAt) {
-      openPos[roundStart] = {
-        mode, topicId, side: decision.action, ask, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW,
-        strike, endMs: roundEnd, entryTime: now, entryPriceAtSignal: S, lastUnderlying: S,
-        pUp, edge: edgeNow, signalId: alert.signalId, alertIssuedAt: alert.issuedAt, expiresAt: alert.expiresAt,
-      };
-      alert.status = "FILLED";
-      await logLine(SIGNALS, { type: "FILL", roundStart, ...openPos[roundStart], features: feats, priceSource: und.source, warnings });
-      console.log(`[PAPER FILL] ${decision.action} round ${new Date(roundStart).toISOString()} ask=${ask.toFixed(3)} pUp=${pUp?.toFixed(3)} edge=${edgeNow?.toFixed(3)} (${mode})`);
-      await saveState();
-      await saveAlerts();
-    }
-  } else if (decision.action === "NO_TRADE" && alert && alert.status === "ACTIVE") {
-    alert.status = now >= alert.expiresAt ? "EXPIRED" : "REVOKED";
-    await logLine(SIGNALS, { type: "ALERT_" + alert.status, roundStart, signalId: alert.signalId, side: alert.side, at: now, reasons: decision.reasons, warnings });
-    console.log(`[ALERT ${alert.status}] round ${new Date(roundStart).toISOString()} signal ${alert.signalId}`);
-    delete alerts[roundStart];
-    await saveAlerts();
-  }
+  // KHONG con vong doi ALERT->FILL/REVOKED: do chinh la co che tao ra nhieu huong trong mot phien.
+  // Sau moc chot +60s, bot chi ghi evaluation noi bo (khong hien thi nhu tin hieu, khong doi huong).
   // cap nhat gia cuoi cung cho cac lenh dang mo (de settle TIME khi thieu endPrice)
   for (const rs of Object.keys(openPos)) openPos[rs].lastUnderlying = S;
 }
 
 async function main() {
-  console.log(`5M-DP Paper Bot: MODE=${MODE} (live se bi tu choi), API=${API_MODE ? "co khoa (paper voi gia that)" : "SIMULATED (khong co khoa)"}`);
+  console.log(`5M-DP Signal Bot (chi bao lenh, khong mo lenh mo phong): MODE=${MODE} (live se bi tu choi), API=${API_MODE ? "co khoa (gia that)" : "SIMULATED (khong co khoa)"}`);
+  // Nap cac phien DA CHOT tu file truoc: khoi dong lai giua phien khong duoc chot lai phien do.
+  await loadPredictionsIndex();
+  console.log("Phien da chot (tu file, se khong chot lai):", predictionByRound.size);
   try {
     const saved = JSON.parse(await readFile(STATEF, "utf-8"));
-    if (saved && typeof saved === "object") { openPos = saved; console.log("Khoi phuc open positions:", Object.keys(openPos)); }
-  } catch (e) {}
-  try {
-    const savedA = JSON.parse(await readFile(ALERTS_STATE, "utf-8"));
-    if (savedA && typeof savedA === "object") { alerts = savedA; console.log("Khoi phuc alerts:", Object.keys(alerts)); }
+    if (saved && typeof saved === "object") { openPos = saved; console.log("Khoi phuc tin hieu dang cho cham diem:", Object.keys(openPos)); }
   } catch (e) {}
   console.log("Dang chay... Ctrl+C de dung.");
   const tick = async () => {
