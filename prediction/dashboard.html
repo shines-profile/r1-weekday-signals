@@ -113,7 +113,7 @@ function render() {
   card.innerHTML = "";
   const coin = document.createElement("div"); coin.className = "coin"; coin.textContent = "BTCUSDT · BINANCE PREDICTION 5 PHÚT";
   const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain"; priceEl.textContent = fmtPrice(state.price);
-  const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain"; upd.textContent = "Giá trực tiếp aggTrade: đang kết nối…";
+  const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain"; upd.textContent = "Giá trực tiếp theo từng lệnh khớp: đang kết nối…";
   card.append(coin, priceEl, upd);
   const badge = document.createElement("div");
   if (d.open.length) {
@@ -178,18 +178,26 @@ async function loadData() {
 }
 
 function connectPriceWS() {
-  const ws = new WebSocket("wss://fstream.binance.com/stream?streams=btcusdt@aggTrade");
+  // Kanh trade (tung lenh khop that) thay vi aggTrade (khong co du lieu tren Futures tu may nay).
+  const ws = new WebSocket("wss://fstream.binance.com/stream?streams=btcusdt@trade");
+  let lastPaint = 0, pending = null;
+  const paint = (m) => {
+    lastPaint = Date.now();
+    state.price = +m.p;
+    const el = document.getElementById("priceMain");
+    if (el) el.textContent = fmtPrice(+m.p);
+    const upd = document.getElementById("updMain");
+    if (upd) upd.textContent = "Giá trực tiếp · cập nhật " + fmtMs(+m.T) + " UTC";
+  };
   ws.onmessage = (ev) => {
     try {
       const m = JSON.parse(ev.data).data;
-      if (!m || m.e !== "aggTrade") return;
-      state.price = +m.p;
-      const el = document.getElementById("priceMain");
-      if (el) el.textContent = fmtPrice(+m.p);
-      const upd = document.getElementById("updMain");
-      if (upd) upd.textContent = "Giá trực tiếp · cập nhật " + fmtMs(+m.T) + " UTC";
+      if (!m || m.e !== "trade") return;
+      pending = m;
+      if (Date.now() - lastPaint >= 100) paint(m);
     } catch (e) {}
   };
+  setInterval(() => { if (pending && Date.now() - lastPaint >= 100) paint(pending); }, 100);
   ws.onclose = () => setTimeout(connectPriceWS, 3000);
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
