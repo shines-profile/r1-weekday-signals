@@ -25,7 +25,13 @@ h2{font-size:17px;margin:4px 0 0}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tabbtn{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer}
 .tabbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
-.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.hero.up{border-top:6px solid var(--pos)}
+.hero.down{border-top:6px solid var(--neg)}
+.hero .big{font-size:clamp(30px,6vw,44px)}
+.bar{height:8px;border-radius:99px;background:var(--line);margin-top:14px;overflow:hidden}
+.bar .fill{height:100%;background:var(--accent);width:0%}
+.tabs{position:sticky;top:8px;z-index:5;background:var(--bg);padding:6px 0}
 .hero .lab{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.08em}
 .hero .big{font-size:40px;font-weight:850;margin:6px 0 2px;line-height:1.1}
 .hero .big.up{color:var(--pos)}.hero .big.down{color:var(--neg)}
@@ -101,6 +107,23 @@ button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
   <section id="tab-perf" hidden>
     <section class="stats" id="statsGrid" aria-label="Thống kê hiệu suất"></section>
     <div class="card" id="equityCard" style="margin-top:12px"></div>
+    <div class="card" style="margin-top:12px">
+      <h2>Kết quả test dữ liệu cũ (proxy — không phải lệnh thật)</h2>
+      <p class="sub">180 ngày nến 1m Spot/Futures, quyết định sau 60 giây của vòng, kịch bản giá thị trường theo biến động 24h + phí 2% + trượt 1%. Tháng thua: không có tháng nào âm theo kịch bản này.</p>
+      <div class="tblwrap" style="margin-top:10px"><table>
+        <thead><tr><th>Tháng</th><th>Vòng</th><th>Lệnh</th><th>Bỏ qua</th><th>Thắng</th><th>Token</th></tr></thead>
+        <tbody>
+          <tr><td>2026-06*</td><td>3.621</td><td>1.126</td><td>2.495</td><td>55%</td><td class="pos">+23,84</td></tr>
+          <tr><td>2026-07</td><td>8.928</td><td>2.488</td><td>6.440</td><td>57%</td><td class="pos">+87,12</td></tr>
+          <tr><td>2026-08</td><td>8.928</td><td>2.640</td><td>6.288</td><td>59%</td><td class="pos">+163,45</td></tr>
+          <tr><td>2026-09</td><td>8.640</td><td>2.475</td><td>6.165</td><td>59%</td><td class="pos">+167,02</td></tr>
+          <tr><td>2026-10</td><td>8.928</td><td>2.812</td><td>6.116</td><td>60%</td><td class="pos">+208,27</td></tr>
+          <tr><td>2026-11</td><td>8.640</td><td>2.875</td><td>5.765</td><td>60%</td><td class="pos">+218,06</td></tr>
+          <tr><td>2026-12*</td><td>3.854</td><td>1.136</td><td>2.718</td><td>63%</td><td class="pos">+72,36</td></tr>
+        </tbody>
+      </table></div>
+      <p class="sub">* Tháng không trọn. Tổng: 51.539 vòng, vào lệnh 15.552, bỏ qua (NO TRADE) 35.987 vòng (69,8%).</p>
+    </div>
   </section>
 
   <section id="tab-data" hidden>
@@ -167,6 +190,7 @@ function renderDecision() {
   const hero = document.getElementById("decisionHero");
   hero.innerHTML = "";
   const dec = currentDecision(d);
+  hero.className = "hero" + (dec.kind !== "NONE" ? " " + dec.side.toLowerCase() : "");
   const ev = d.lastEvaluation;
   const lab = document.createElement("div"); lab.className = "lab"; lab.textContent = "QUYẾT ĐỊNH HIỆN TẠI";
   const big = document.createElement("div"); big.className = "big";
@@ -209,6 +233,9 @@ function renderDecision() {
   mini("Còn lại của vòng", "");
   grid.lastChild.querySelector(".v").id = "roundCountdown";
   hero.appendChild(grid);
+  const bar = document.createElement("div"); bar.className = "bar";
+  const fill = document.createElement("div"); fill.className = "fill"; fill.id = "roundProgress";
+  bar.appendChild(fill); hero.appendChild(bar);
   if (dec.kind === "OPEN") {
     kv(hero, "Giá mua đã khớp (paper)", Number(dec.t.ask).toFixed(3));
     kv(hero, "Edge lúc vào", (dec.t.edge >= 0 ? "+" : "") + Number(dec.t.edge).toFixed(3));
@@ -221,6 +248,8 @@ function renderDecision() {
 }
 
 function updateCountdowns() {
+  const rp = document.getElementById("roundProgress");
+  if (rp) { const rs = Math.floor(Date.now() / 300000) * 300000; rp.style.width = Math.min(100, (Date.now() - rs) / 3000) + "%"; }
   const rc = document.getElementById("roundCountdown");
   if (rc) {
     const roundStart = Math.floor(Date.now() / 300000) * 300000;
