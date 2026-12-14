@@ -19,11 +19,15 @@ async function buildState() {
   const [signals, trades, evaluations] = await Promise.all([readJsonl("paper_signals.jsonl"), readJsonl("paper_trades.jsonl"), readJsonl("paper_evaluations.jsonl")]);
   let open = {};
   try { open = JSON.parse(await readFile(join(HERE, "paper_state.json"), "utf-8")) || {}; } catch (e) {}
+  let alertsState = {};
+  try { alertsState = JSON.parse(await readFile(join(HERE, "paper_alerts_state.json"), "utf-8")) || {}; } catch (e) {}
+  const activeAlerts = Object.values(alertsState).filter(a => a && a.status === "ACTIVE");
   const openList = Object.entries(open).map(([roundStart, p]) => ({ roundStart: +roundStart, ...p }));
   return {
     generatedAt: Date.now(),
     open: openList,
-    lastSignal: signals.length ? signals[signals.length - 1] : null,
+    lastSignal: [...signals].reverse().find(s => s.ask != null) || null,
+    activeAlerts,
     lastEvaluation: evaluations.length ? evaluations[evaluations.length - 1] : null,
     signals: signals.slice(-50),
     trades: trades.slice().sort((a, b) => b.entryTime - a.entryTime),

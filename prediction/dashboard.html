@@ -131,15 +131,24 @@ function render() {
     kv(card, "Xác suất mô hình P(" + t.side + ")", (t.side === "UP" ? t.pUp : 1 - t.pUp)?.toFixed?.(3) ?? "—");
     kv(card, "Edge sau phí", (t.edge >= 0 ? "+" : "") + Number(t.edge).toFixed(3));
     kv(card, "Chế độ", t.mode);
+    if (t.signalId) kv(card, "Signal ID", String(t.signalId).slice(0, 8) + "…");
+    if (t.expiresAt) kv(card, "Hết hạn tín hiệu", fmtT(t.expiresAt));
   } else {
     badge.className = "badge none";
     badge.textContent = "CHƯA CÓ LỆNH MỞ";
     card.appendChild(badge);
+    const act = (d.activeAlerts || [])[0];
+    if (act) {
+      kv(card, "Tín hiệu đang chờ", act.side + " · phát lúc " + fmtT(act.issuedAt));
+      kv(card, "Hết hạn tín hiệu", fmtT(act.expiresAt));
+      kv(card, "Ask lúc phát", Number(act.ask).toFixed(3));
+    }
     if (d.lastEvaluation) {
       const ev = d.lastEvaluation;
       kv(card, "Đánh giá gần nhất", ev.action + " · " + fmtT(ev.ts));
       kv(card, "Edge UP / DOWN", (ev.edgeUp ?? "—") + " / " + (ev.edgeDown ?? "—"));
       kv(card, "Lý do", (ev.reasons || []).join(", ") || "—");
+      kv(card, "Cảnh báo", (ev.warnings && ev.warnings.length ? ev.warnings.join(", ") : "không"));
     }
     if (d.lastSignal) {
       kv(card, "Tín hiệu gần nhất", d.lastSignal.side + " lúc " + fmtT(d.lastSignal.entryTime));

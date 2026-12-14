@@ -11,7 +11,7 @@
  * Phuong phap giu nguyen nhu da khoa: first-touch khong ap dung o day; day la he thong rieng cho Prediction:
  * quyet dinh tai moi thoi diem trong vong dua tren P(UP) so voi best ask tru phi, du lieu thieu/loi -> NO TRADE.
  */
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -30,6 +30,7 @@ const SIGNALS = join(HERE, "paper_signals.jsonl");
 const EVALUATIONS = join(HERE, "paper_evaluations.jsonl");
 const TRADES = join(HERE, "paper_trades.jsonl");
 const STATEF = join(HERE, "paper_state.json");
+const ALERTS_STATE = join(HERE, "paper_alerts_state.json");
 const API_MODE = Boolean(API_KEY && API_SECRET);
 
 if (MODE === "live") {
@@ -38,6 +39,7 @@ if (MODE === "live") {
 }
 
 let openPos = {};          // roundStart -> position
+let alerts = {};           // roundStart -> active alert (signalId/expiresAt/status)
 let spotCache = { at: 0, candles: [] };
 let futCache = { at: 0, candles: [] };
 let sigmaCache = { at: 0, value: null };
@@ -45,6 +47,22 @@ let sigmaCache = { at: 0, value: null };
 async function logLine(file, obj) {
   try { await appendFile(file, JSON.stringify(obj) + "\n", "utf-8"); } catch (e) {}
 }
+async function saveAlerts() {
+  try { await writeFile(ALERTS_STATE, JSON.stringify(alerts, null, 1), "utf-8"); } catch (e) {}
+}
+
+function classifyWarnings({ pUp, upAsk, downAsk, upBid, downBid, feats, quality }) {
+  const w = [];
+  if (quality === "INVALID") w.push("INVALID");
+  else if (quality === "INCOMPLETE") w.push("INCOMPLETE");
+  if (pUp != null && Math.max(pUp, 1 - pUp) < 0.6) w.push("LOW_CONFIDENCE");
+  if (feats?.m4?.volRatio > 1.5 || feats?.m4?.regime === "vol_abnormal") w.push("HIGH_VOLATILITY");
+  const spreadUp = (upAsk != null && upBid != null) ? upAsk - upBid : null;
+  const spreadDown = (downAsk != null && downBid != null) ? downAsk - downBid : null;
+  if ((spreadUp != null && spreadUp > 0.08) || (spreadDown != null && spreadDown > 0.08)) w.push("POOR_LIQUIDITY");
+  return w;
+}
+
 async function saveState() {
   try { await writeFile(STATEF, JSON.stringify(openPos, null, 1), "utf-8"); } catch (e) {}
 }
@@ -144,6 +162,9 @@ async function settlePosition(roundStart) {
     entryTime: pos.entryTime, ask: pos.ask, feeRate: pos.feeRate, slipAllow: pos.slipAllow,
     entryPriceAtSignal: pos.entryPriceAtSignal, strike: pos.strike, endPrice, settlementSource: source,
     label, pnlTokens: +pnl.toFixed(4), closedAt: Date.now(),
+    signalId: pos.signalId || null,
+    brier: (label === "UP" || label === "DOWN") && pos.pUp != null ? +((pos.pUp - (label === "UP" ? 1 : 0)) ** 2).toFixed(4) : null,
+    predictionError: (label === "UP" || label === "DOWN") && pos.pUp != null ? +(pos.pUp - (label === "UP" ? 1 : 0)).toFixed(4) : null,
   };
   await logLine(TRADES, rec);
   console.log(`[PAPER CLOSE] round ${new Date(roundStart).toISOString()} ${pos.side} ${label} pnl ${pnl >= 0 ? "+" : ""}${pnl.toFixed(3)} tokens (${pos.mode})`);
@@ -169,7 +190,7 @@ async function poll() {
   if (!s1) { await logLine(EVALUATIONS, { ts: now, roundStart, action: "NO_TRADE", reasons: ["missing_sigma"], mode, priceSource: und.source }); return; }
   const tauSec = Math.max((roundEnd - now) / 1000, 1);
 
-  let strike = null, upAsk = null, downAsk = null, feeRate = 0.02, topicId = null, provider = null, upMarketId = null, downMarketId = null;
+  let strike = null, upAsk = null, downAsk = null, upBid = null, downBid = null, feeRate = 0.02, topicId = null, provider = null, upMarketId = null, downMarketId = null;
   let mode = "SIMULATED";
   if (API_MODE) {
     try {
@@ -192,8 +213,8 @@ async function poll() {
           const isDown = nm.includes("DOWN") || nm.includes("NO") || nm.includes("LOW");
           if (!isUp && !isDown) continue;
           const book = await fetchOrderBookBest(vendor, o.marketId ?? o.id, o.tokenId).catch(() => null);
-          if (isUp) { upAsk = book?.bestAsk ?? parseFloat(o.price); upMarketId = o.marketId ?? o.id ?? null; }
-          else { downAsk = book?.bestAsk ?? parseFloat(o.price); downMarketId = o.marketId ?? o.id ?? null; }
+          if (isUp) { upAsk = book?.bestAsk ?? parseFloat(o.price); upBid = book?.bestBid ?? null; upMarketId = o.marketId ?? o.id ?? null; }
+          else { downAsk = book?.bestAsk ?? parseFloat(o.price); downBid = book?.bestBid ?? null; downMarketId = o.marketId ?? o.id ?? null; }
         }
         mode = "PAPER_API";
       }
@@ -222,22 +243,57 @@ async function poll() {
   const pUp = modelProbUp(S, strike, sigmaTau);
   const quality = (mode === "PAPER_API" && (upAsk == null || downAsk == null || !provider)) ? "INCOMPLETE" : "VERIFIED";
   const decision = decide({ pUp, upAsk, downAsk, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW, edgeThreshold: EDGE_THR, dataQuality: quality });
+  const warnings = classifyWarnings({ pUp, upAsk, downAsk, upBid, downBid, feats, quality });
+  if (decision.action === "NO_TRADE" && !warnings.includes("NO_EDGE")) warnings.push("NO_EDGE");
   await logLine(EVALUATIONS, {
     ts: now, roundStart, S, strike, pUp, upAsk, downAsk,
     edgeUp: decision.edgeUp, edgeDown: decision.edgeDown,
-    action: decision.action, reasons: decision.reasons, mode,
+    action: decision.action, reasons: decision.reasons, warnings, mode,
     priceSource: und.source, chainlinkPrice: und.chainlinkPrice ?? null,
   });
+
+  // Vong doi tin hieu: ALERT (phat hanh) -> FILL (paper) khi edge van dung o poll ke tiep;
+  // mat edge hoac qua han -> REVOKED/EXPIRED, khong de tin hieu cu bi nham la tin hieu moi.
+  let alert = alerts[roundStart];
+  if (alert && alert.status === "ACTIVE" && decision.action !== "NO_TRADE" && alert.side !== decision.action) {
+    alert.status = "REVOKED";
+    await logLine(SIGNALS, { type: "ALERT_REVOKED", roundStart, signalId: alert.signalId, side: alert.side, at: now, reasons: ["side_changed"], warnings });
+    console.log(`[ALERT REVOKED] round ${new Date(roundStart).toISOString()} signal ${alert.signalId} (doi chieu)`);
+    delete alerts[roundStart];
+    alert = null;
+  }
   if (decision.action !== "NO_TRADE" && !openPos[roundStart]) {
     const ask = decision.action === "UP" ? upAsk : downAsk;
-    openPos[roundStart] = {
-      mode, topicId, side: decision.action, ask, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW,
-      strike, endMs: roundEnd, entryTime: now, entryPriceAtSignal: S, lastUnderlying: S,
-      pUp, edge: decision.action === "UP" ? decision.edgeUp : decision.edgeDown,
-    };
-    await logLine(SIGNALS, { roundStart, ...openPos[roundStart], features: feats, priceSource: und.source });
-    console.log(`[SIGNAL ${mode}] ${decision.action} round ${new Date(roundStart).toISOString()} ask=${ask.toFixed(3)} pUp=${pUp?.toFixed(3)} edge=${(decision.action === "UP" ? decision.edgeUp : decision.edgeDown).toFixed(3)}`);
-    await saveState();
+    const edgeNow = decision.action === "UP" ? decision.edgeUp : decision.edgeDown;
+    if (!alert) {
+      alert = {
+        signalId: randomUUID(), roundId: topicId || roundStart, topicId,
+        side: decision.action, issuedAt: now,
+        expiresAt: Math.min(roundEnd, now + 120000),
+        ask, pUp, edge: edgeNow, status: "ACTIVE", mode,
+      };
+      alerts[roundStart] = alert;
+      await logLine(SIGNALS, { type: "ALERT", roundStart, ...alert, features: feats, priceSource: und.source, warnings });
+      console.log(`[ALERT ${mode}] ${alert.side} round ${new Date(roundStart).toISOString()} ask=${ask.toFixed(3)} pUp=${pUp?.toFixed(3)} edge=${edgeNow?.toFixed(3)} expires=${new Date(alert.expiresAt).toISOString()}`);
+      await saveAlerts();
+    } else if (alert.status === "ACTIVE" && now - alert.issuedAt >= 5000 && now <= alert.expiresAt) {
+      openPos[roundStart] = {
+        mode, topicId, side: decision.action, ask, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW,
+        strike, endMs: roundEnd, entryTime: now, entryPriceAtSignal: S, lastUnderlying: S,
+        pUp, edge: edgeNow, signalId: alert.signalId, alertIssuedAt: alert.issuedAt, expiresAt: alert.expiresAt,
+      };
+      alert.status = "FILLED";
+      await logLine(SIGNALS, { type: "FILL", roundStart, ...openPos[roundStart], features: feats, priceSource: und.source, warnings });
+      console.log(`[PAPER FILL] ${decision.action} round ${new Date(roundStart).toISOString()} ask=${ask.toFixed(3)} pUp=${pUp?.toFixed(3)} edge=${edgeNow?.toFixed(3)} (${mode})`);
+      await saveState();
+      await saveAlerts();
+    }
+  } else if (decision.action === "NO_TRADE" && alert && alert.status === "ACTIVE") {
+    alert.status = now >= alert.expiresAt ? "EXPIRED" : "REVOKED";
+    await logLine(SIGNALS, { type: "ALERT_" + alert.status, roundStart, signalId: alert.signalId, side: alert.side, at: now, reasons: decision.reasons, warnings });
+    console.log(`[ALERT ${alert.status}] round ${new Date(roundStart).toISOString()} signal ${alert.signalId}`);
+    delete alerts[roundStart];
+    await saveAlerts();
   }
   // cap nhat gia cuoi cung cho cac lenh dang mo (de settle TIME khi thieu endPrice)
   for (const rs of Object.keys(openPos)) openPos[rs].lastUnderlying = S;
@@ -248,6 +304,10 @@ async function main() {
   try {
     const saved = JSON.parse(await readFile(STATEF, "utf-8"));
     if (saved && typeof saved === "object") { openPos = saved; console.log("Khoi phuc open positions:", Object.keys(openPos)); }
+  } catch (e) {}
+  try {
+    const savedA = JSON.parse(await readFile(ALERTS_STATE, "utf-8"));
+    if (savedA && typeof savedA === "object") { alerts = savedA; console.log("Khoi phuc alerts:", Object.keys(alerts)); }
   } catch (e) {}
   console.log("Dang chay... Ctrl+C de dung.");
   const tick = async () => {
