@@ -297,7 +297,8 @@ function renderRounds() {
     const time = document.createElement("span"); time.className = "t";
     time.textContent = fmtT(g.roundStart) + "–" + fmtT(g.roundStart + 300000) + " UTC";
     const dec = document.createElement("span");
-    const leanTxt = g.lastPUp != null ? (" · Lean " + (g.lastPUp >= 0.5 ? "UP" : "DOWN") + " " + Math.round(g.lastPUp * 100) + "%") : "";
+    const leanP = g.earlyPUp ?? g.lastPUp;
+    const leanTxt = leanP != null ? (" · Lean đầu phiên " + (leanP >= 0.5 ? "UP" : "DOWN") + " " + Math.round(leanP * 100) + "%") : "";
     dec.textContent = (g.outcome === "LIVE" ? "Đang diễn ra" : (g.outcome === "NO_TRADE" ? "Chờ — edge chưa đủ" : "Đã vào lệnh")) + leanTxt;
     dec.style.fontWeight = "700";
     const res = document.createElement("span");
