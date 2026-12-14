@@ -69,7 +69,8 @@ h2{font-size:17px;margin:4px 0 0}
 
 <script>
 "use strict";
-const state = { data: null, price: null };
+const state = { data: null, price: null, chainlink: null };
+let chainDecimals = 8;
 
 function fmtPrice(v) {
   if (v == null || isNaN(v)) return "—";
@@ -112,9 +113,13 @@ function render() {
   const card = document.getElementById("signalCard");
   card.innerHTML = "";
   const coin = document.createElement("div"); coin.className = "coin"; coin.textContent = "BTCUSDT · BINANCE PREDICTION 5 PHÚT";
-  const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain"; priceEl.textContent = fmtPrice(state.price);
-  const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain"; upd.textContent = "Giá trực tiếp theo từng lệnh khớp: đang kết nối…";
-  card.append(coin, priceEl, upd);
+  const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain";
+  priceEl.textContent = fmtPrice(state.chainlink ? state.chainlink.price : state.price);
+  const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain";
+  upd.textContent = state.chainlink ? ("Chainlink (quyết toán) · cập nhật " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Đang lấy giá Chainlink…";
+  const futEl = document.createElement("div"); futEl.className = "upd"; futEl.id = "futMain";
+  futEl.textContent = "Futures (tham khảo): " + fmtPrice(state.price);
+  card.append(coin, priceEl, upd, futEl);
   const badge = document.createElement("div");
   if (d.open.length) {
     const t = d.open[0];
@@ -177,6 +182,31 @@ async function loadData() {
   render();
 }
 
+async function pollChainlink() {
+  try {
+    const call = async (data) => {
+      const r = await (await fetch("https://bsc-rpc.publicnode.com", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x264990fbd0A4796A3E3d8E37C4d5F87a3aCa5Ebf", data }, "latest"] }),
+      })).json();
+      return r.result;
+    };
+    if (!pollChainlink.decDone) { try { chainDecimals = Number(BigInt(await call("0x313ce567"))); } catch (e) {} pollChainlink.decDone = true; }
+    const raw = await call("0xfeaf968c");
+    const hex = raw.slice(2);
+    const word = (i) => hex.slice(i * 64, i * 64 + 64);
+    let answer = BigInt("0x" + word(1));
+    if (answer >= (1n << 255n)) answer -= (1n << 256n);
+    const price = Number(answer) / 10 ** chainDecimals;
+    const updatedAtMs = Number(BigInt("0x" + word(3))) * 1000;
+    state.chainlink = { price, updatedAtMs };
+    const el = document.getElementById("priceMain");
+    if (el) el.textContent = fmtPrice(price);
+    const upd = document.getElementById("updMain");
+    if (upd) upd.textContent = "Chainlink (quyết toán) · cập nhật " + fmtMs(updatedAtMs) + " UTC";
+  } catch (e) { /* giu nguyen gia cu */ }
+}
+
 function connectPriceWS() {
   // Kanh trade (tung lenh khop that) thay vi aggTrade (khong co du lieu tren Futures tu may nay).
   const ws = new WebSocket("wss://fstream.binance.com/stream?streams=btcusdt@trade");
@@ -184,10 +214,14 @@ function connectPriceWS() {
   const paint = (m) => {
     lastPaint = Date.now();
     state.price = +m.p;
-    const el = document.getElementById("priceMain");
-    if (el) el.textContent = fmtPrice(+m.p);
-    const upd = document.getElementById("updMain");
-    if (upd) upd.textContent = "Giá trực tiếp · cập nhật " + fmtMs(+m.T) + " UTC";
+    const fut = document.getElementById("futMain");
+    if (fut) fut.textContent = "Futures (tham khảo): " + fmtPrice(+m.p) + " · " + fmtMs(+m.T) + " UTC";
+    if (!state.chainlink) {
+      const el = document.getElementById("priceMain");
+      if (el) el.textContent = fmtPrice(+m.p);
+      const upd = document.getElementById("updMain");
+      if (upd) upd.textContent = "Futures (tạm thay Chainlink) · cập nhật " + fmtMs(+m.T) + " UTC";
+    }
   };
   ws.onmessage = (ev) => {
     try {
@@ -205,6 +239,8 @@ function connectPriceWS() {
 async function boot() {
   try {
     await loadData();
+    pollChainlink();
+    setInterval(pollChainlink, 2000);
     connectPriceWS();
     setInterval(loadData, 10000);
   } catch (e) {
