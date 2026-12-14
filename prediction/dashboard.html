@@ -3,359 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#0b0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>5M-DP — BTC Up/Down</title>
+<title>5M-DP</title>
 <style>
-:root{--bg:#0b0f14;--surface:#121922;--ink:#e6edf3;--muted:#8b98a5;--line:#22303f;--accent:#f0b90b;--pos:#16c784;--neg:#ea3943;--chip:#1c2733;color-scheme:dark}
+:root{--bg:#0b0f14;--surface:#121922;--ink:#e6edf3;--muted:#8b98a5;--line:#22303f;--pos:#16c784;--neg:#ea3943;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px}
-main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:11px}
-.brandname{font-size:20px;font-weight:850;letter-spacing:.02em}
-.brandsub{color:var(--muted);font-size:12px}
-.badge{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
-.dot.on{background:var(--pos)}
-.status{color:var(--muted);font-size:12px}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:baseline;gap:10px}
+h1{font-size:20px;font-weight:850;margin:0}
+header .sub{color:var(--muted);font-size:13px}
 .frame{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
-.frame h2{font-size:15px;margin:0 0 12px;color:var(--muted);font-weight:700;letter-spacing:.03em}
-.big{font-size:clamp(34px,7vw,52px);font-weight:870;line-height:1.08}
-.big.up{color:var(--pos)}.big.down{color:var(--neg)}
-.why{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.5}
-.price{font-size:30px;font-weight:800;margin-top:14px;font-variant-numeric:tabular-nums}
-.upd{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.probbar{height:12px;border-radius:99px;background:var(--neg);margin-top:16px;overflow:hidden}
-.probbar .fill{height:100%;background:var(--pos);transition:width .3s ease}
-.problab{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
-.asks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.ask{border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
-.ask .k{color:var(--muted);font-size:12px;font-weight:650}
-.ask .v{font-size:20px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
-.roundline{color:var(--muted);font-size:13px;margin-top:12px;font-variant-numeric:tabular-nums}
-.list{display:flex;flex-direction:column}
-.hrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line);font-size:14px}
-.hrow:last-child{border-bottom:0}
-.hrow .t{color:var(--muted);font-size:12px;min-width:132px}
-.hrow .p{font-variant-numeric:tabular-nums}
-.res{margin-left:auto;font-weight:800;padding:4px 10px;border-radius:999px;font-size:13px}
-.res.w{background:#12312a;color:var(--pos)}
-.res.l{background:#3a1712;color:var(--neg)}
-.res.o{background:var(--chip);color:var(--accent)}
-.histhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.histstats{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-[hidden]{display:none!important}
+.big{font-size:clamp(56px,14vw,84px);font-weight:900;line-height:1;text-align:center;letter-spacing:.02em}
+.big.up{color:var(--pos)}
+.big.down{color:var(--neg)}
+.big.wait{color:var(--muted)}
+.round{color:var(--muted);text-align:center;font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums}
+h2{font-size:15px;margin:0 0 10px;font-weight:750}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{color:var(--muted);font-size:12px;font-weight:700;text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);letter-spacing:.03em}
+td{padding:9px 8px 9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.t{color:var(--muted);font-size:13px}
+.dir{font-weight:850}
+.dir.up{color:var(--pos)}
+.dir.down{color:var(--neg)}
+.dir.none{color:var(--muted);font-weight:600}
+.empty{color:var(--muted);padding:8px 0}
 </style>
 </head>
 <body>
 <main>
-  <header class="topbar">
-    <div class="brand">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="2" width="30" height="30" rx="8" fill="#f0b90b"/><path d="M10 22 L15 12 L20 18 L24 9" fill="none" stroke="#0b0f14" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><div class="brandname">5M-DP</div><div class="brandsub">BTC Prediction · 5 phút</div></div>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <span class="badge"><span class="dot" id="liveDot"></span><span id="botState">BOT ĐANG CHẠY</span></span>
-      <span class="status" id="statusLine">Đang tải…</span>
-    </div>
+  <header>
+    <h1>5M-DP</h1>
+    <span class="sub">BTC · 5 phút</span>
   </header>
 
-  <section class="frame" id="signalCard" aria-label="Tín hiệu hiện tại"></section>
+  <section class="frame" aria-label="Hướng của phiên hiện tại">
+    <div class="big wait" id="big">—</div>
+    <div class="round" id="roundLabel"></div>
+  </section>
 
-  <section class="frame" aria-label="Lịch sử lệnh">
-    <div class="histhead"><h2>Lịch sử phân tích theo phiên</h2><span class="histstats" id="histStats"></span></div>
-    <div class="list" id="roundsList" style="margin-top:6px"></div>
+  <section class="frame" aria-label="Lịch sử">
+    <h2>Lịch sử</h2>
+    <table>
+      <thead><tr><th>Phiên (UTC)</th><th>Dự đoán</th><th>Kết quả</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
   </section>
 </main>
 
 <script>
 "use strict";
-const state = { data: null, spotPrice: null, spotUpdatedAtMs: null, chainlink: null };
-let chainDecimals = 8;
 
-function fmtPrice(v) {
-  if (v == null || isNaN(v)) return "—";
-  return Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-}
-function fmtT(ms) {
-  if (!ms) return "—";
+function fmtRange(ms) {
   const d = new Date(ms), p = n => String(n).padStart(2, "0");
-  return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+  const d2 = new Date(ms + 300000);
+  return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + "–" + p(d2.getUTCHours()) + ":" + p(d2.getUTCMinutes());
 }
-function fmtMs(ms) {
-  if (!ms) return "—";
-  const d = new Date(ms), p = (n, l) => String(n).padStart(l || 2, "0");
-  return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + "." + p(d.getUTCMilliseconds(), 3);
+function leanOf(pred) {
+  if (!pred) return null;
+  if (pred.lean === "UP" || pred.lean === "DOWN") return pred.lean;
+  if (pred.pUp != null) return pred.pUp >= 0.5 ? "UP" : "DOWN";
+  return null;
 }
-function fmtDur(ms) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-}
-
-function reasonText(ev) {
-  if (!ev) return "Chưa có lượt đánh giá nào.";
-  const w = ev.warnings || [];
-  if (w.includes("INVALID")) return "Nguồn giá hoặc hợp đồng không đúng.";
-  if (w.includes("INCOMPLETE")) return "Thiếu dữ liệu giá token hoặc feed trễ.";
-  if ((ev.reasons || []).includes("edge_below_threshold") || w.includes("NO_EDGE")) return "Lợi thế chưa vượt ngưỡng yêu cầu.";
-  if (w.includes("LOW_CONFIDENCE")) return "Mô hình chưa đủ tin cậy.";
-  if (w.includes("HIGH_VOLATILITY")) return "Biến động đang bất thường.";
-  if (w.includes("POOR_LIQUIDITY")) return "Thanh khoản kém, giá mua có thể bị trượt.";
-  return "Chưa đủ lợi thế so với giá mua thực tế.";
+function dirCell(value) {
+  const td = document.createElement("td");
+  td.className = "dir " + (value === "UP" ? "up" : value === "DOWN" ? "down" : "none");
+  td.textContent = value || "—";
+  return td;
 }
 
-function currentDecision(d) {
-  // Chi co MOT nguon su that: PREDICTION da chot cua phien hien tai. Khong con lenh gia mao/alert
-  // dang troi — chinh chung la nguyen nhan 1 phien xuat hien 2 huong UP/DOWN khac nhau.
-  return { kind: "NONE", side: "NO_TRADE", ev: d.lastEvaluation };
-}
-
-function renderSignal() {
-  const d = state.data;
-  const card = document.getElementById("signalCard");
-  card.innerHTML = "";
-  const dec = currentDecision(d);
-  const ev = d.lastEvaluation;
+function render(d) {
   const curRound = Math.floor(Date.now() / 300000) * 300000;
   const pred = ((d.predictions || []).find(p => p && p.roundStart === curRound)
     || (d.lastPrediction && d.lastPrediction.roundStart === curRound ? d.lastPrediction : null));
+  const lean = leanOf(pred);
 
-  const big = document.createElement("div");
-  big.className = "big";
-  const why = document.createElement("div");
-  why.className = "why";
-  let pUp = null;
-  if (pred && pred.pUp != null) {
-    // Mot huong duy nhat cho ca phien, chot +60s: co edge dung phia lean -> BAO LENH (dung huong do);
-    // khong du -> chi la DU DOAN + NO TRADE. Khong co lenh mo phong nao chen vao giua phien nua.
-    const lean = pred.lean || (pred.pUp >= 0.5 ? "UP" : "DOWN");
-    if (pred.signalSide) {
-      big.textContent = "BÁO LỆNH " + pred.signalSide;
-      big.classList.add(pred.signalSide === "UP" ? "up" : "down");
-      why.textContent = "Chốt lúc +" + Math.round(pred.elapsedSec ?? 60) + "s đầu phiên · giá mua " + Number(pred.signalAsk).toFixed(3) + " · edge " + Number(pred.signalEdge).toFixed(3);
-    } else {
-      big.textContent = "DỰ ĐOÁN " + lean + " · NO TRADE";
-      big.classList.add(lean === "UP" ? "up" : "down");
-      why.textContent = "";
-    }
-    pUp = pred.pUp;
-  } else {
-    big.textContent = "ĐANG PHÂN TÍCH";
-    why.textContent = "";
-  }
+  const big = document.getElementById("big");
+  big.textContent = lean || "—";
+  big.className = "big " + (lean === "UP" ? "up" : lean === "DOWN" ? "down" : "wait");
+  document.getElementById("roundLabel").textContent = fmtRange(curRound) + " UTC";
 
-  const priceEl = document.createElement("div");
-  priceEl.className = "price"; priceEl.id = "priceMain";
-  priceEl.textContent = fmtPrice(state.spotPrice ?? (state.chainlink ? state.chainlink.price : null));
-  const upd = document.createElement("div");
-  upd.className = "upd"; upd.id = "updMain";
-  upd.textContent = state.spotPrice != null ? ("Spot Binance · " + fmtMs(state.spotUpdatedAtMs) + " UTC") : "Đang kết nối Spot…";
-  const cl = document.createElement("div");
-  cl.className = "upd"; cl.id = "clMain";
-  cl.textContent = state.chainlink ? ("Chainlink đối chiếu: " + fmtPrice(state.chainlink.price) + " · " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Chainlink: đang lấy…";
-  card.append(big, why, priceEl, upd, cl);
-
-  // Thanh xac suat UP/DOWN (pUp uu tien tu lenh/alert/prediction chot, khong chay theo gia sau do)
-  const bar = document.createElement("div");
-  bar.className = "probbar"; bar.style.marginTop = "16px";
-  const fill = document.createElement("div");
-  fill.className = "fill"; fill.id = "probFill";
-  fill.style.width = (pUp != null ? Math.round(Math.max(0, Math.min(1, pUp)) * 100) : 50) + "%";
-  bar.appendChild(fill);
-  const lab = document.createElement("div");
-  lab.style.display = "flex"; lab.style.justifyContent = "space-between"; lab.style.marginTop = "6px";
-  lab.style.fontSize = "13px"; lab.style.fontWeight = "700"; lab.style.fontVariantNumeric = "tabular-nums";
-  const lDown = document.createElement("span"); lDown.style.color = "var(--neg)";
-  lDown.textContent = "DOWN " + (pUp != null ? Math.round((1 - pUp) * 100) + "%" : "—");
-  const lUp = document.createElement("span"); lUp.style.color = "var(--pos)";
-  lUp.textContent = "UP " + (pUp != null ? Math.round(pUp * 100) + "%" : "—");
-  lab.append(lUp, lDown);
-  card.append(bar, lab);
-
-  const asks = document.createElement("div");
-  asks.className = "asks";
-  const mkAsk = (label, val) => {
-    const box = document.createElement("div"); box.className = "ask";
-    const k = document.createElement("div"); k.className = "k"; k.textContent = label;
-    const v = document.createElement("div"); v.className = "v"; v.textContent = val;
-    box.append(k, v); return box;
-  };
-  asks.append(
-    mkAsk("Mua UP", pred && pred.upAsk != null ? Number(pred.upAsk).toFixed(3) : (ev && ev.upAsk != null ? Number(ev.upAsk).toFixed(3) : "—")),
-    mkAsk("Mua DOWN", pred && pred.downAsk != null ? Number(pred.downAsk).toFixed(3) : (ev && ev.downAsk != null ? Number(ev.downAsk).toFixed(3) : "—")),
-  );
-  card.appendChild(asks);
-
-  const roundLine = document.createElement("div");
-  roundLine.className = "upd";
-  roundLine.style.marginTop = "12px";
-  roundLine.id = "roundCountdown";
-  roundLine.textContent = "Vòng " + fmtT(curRound) + "–" + fmtT(curRound + 300000) + " UTC · còn " + fmtDur(curRound + 300000 - Date.now());
-  card.appendChild(roundLine);
-}
-
-function renderRounds() {
-  const list = document.getElementById("roundsList");
-  if (!list) return;
-  list.innerHTML = "";
-  const rounds = state.data.rounds || [];
-  document.getElementById("histStats").textContent = rounds.length ? ("đã ghi " + rounds.length + " phiên gần nhất") : "";
+  const tbody = document.getElementById("rows");
+  tbody.innerHTML = "";
+  const rounds = (d.rounds || []).filter(g => g && (g.leanFrozen || leanOf(g.frozen)));
   if (!rounds.length) {
-    const d = document.createElement("div"); d.className = "hrow";
-    d.textContent = "Bot chưa ghi nhận phiên nào. Mỗi phiên 5 phút sẽ có một dòng tại đây kể cả khi NO TRADE.";
-    list.appendChild(d);
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.className = "empty"; td.colSpan = 3;
+    td.textContent = "Chưa có phiên nào.";
+    tr.appendChild(td); tbody.appendChild(tr);
     return;
   }
   for (const g of rounds) {
-    const row = document.createElement("div"); row.className = "hrow";
-    const time = document.createElement("span"); time.className = "t";
-    time.textContent = fmtT(g.roundStart) + "–" + fmtT(g.roundStart + 300000) + " UTC";
-    const lean = document.createElement("span"); lean.style.fontWeight = "700";
-    const sigTxt = g.signalSide ? ("Báo " + g.signalSide + (g.signalAsk != null ? " @" + Number(g.signalAsk).toFixed(3) : "")) : (g.frozen ? "NO TRADE" : null);
-    const leanName = g.leanFrozen || (g.pUpFrozen != null ? (g.pUpFrozen >= 0.5 ? "UP" : "DOWN") : null);
-    const leanP = g.pUpFrozen ?? g.earlyPUp ?? g.lastPUp;
-    lean.textContent = leanName ? ("Dự đoán " + leanName + (leanP != null ? " " + Math.round(leanP * 100) + "%" : "") + (sigTxt ? " · " + sigTxt : "")) : "Chưa rõ xu hướng";
-    if (leanName) lean.style.color = leanName === "UP" ? "var(--pos)" : "var(--neg)";
-    const edge = document.createElement("span"); edge.className = "p";
-    edge.textContent = g.signalEdge != null ? ("Edge lúc chốt " + Number(g.signalEdge).toFixed(3)) : "";
-    const res = document.createElement("span");
-    if (g.outcome === "LIVE") { res.className = "res o"; res.textContent = "ĐANG DIỄN RA"; }
-    else if (g.signalSide && g.pnlTokens != null && g.pnlTokens > 0) { res.className = "res w"; res.textContent = "BÁO ĐÚNG +" + Number(g.pnlTokens).toFixed(2); }
-    else if (g.signalSide && g.pnlTokens != null && g.pnlTokens < 0) { res.className = "res l"; res.textContent = "BÁO SAI " + Number(g.pnlTokens).toFixed(2); }
-    else if (g.roundOutcome && g.correctLean != null) { res.className = "res " + (g.correctLean ? "w" : "l"); res.textContent = (g.correctLean ? "Dự đoán ĐÚNG" : "Dự đoán SAI") + " · KQ " + g.roundOutcome; }
-    else if (!g.frozen) { res.className = "res o"; res.textContent = "NO TRADE"; }
-    else { res.className = "res o"; res.textContent = "CHƯA KẾT QUẢ"; }
-    row.append(time, lean, edge, res);
-    list.appendChild(row);
+    const tr = document.createElement("tr");
+    const t = document.createElement("td");
+    t.className = "t"; t.textContent = fmtRange(g.roundStart);
+    tr.append(t, dirCell(g.leanFrozen || leanOf(g.frozen)), dirCell(g.roundOutcome || null));
+    tbody.appendChild(tr);
   }
-}
-
-function renderHistory() {
-  const list = document.getElementById("historyList");
-  list.innerHTML = "";
-  const trades = state.data.trades || [];
-  const wins = trades.filter(t => t.pnlTokens > 0).length;
-  const net = trades.reduce((a, t) => a + t.pnlTokens, 0);
-  document.getElementById("histStats").textContent = trades.length
-    ? trades.length + " lệnh đã đóng · thắng " + Math.round(wins / trades.length * 100) + "% · " + (net >= 0 ? "+" : "") + net.toFixed(2) + " token"
-    : "0 lệnh đã đóng";
-  if (!trades.length) {
-    const d = document.createElement("div"); d.className = "hrow";
-    d.textContent = "Chưa có lệnh nào do bot tạo.";
-    list.appendChild(d);
-    return;
-  }
-  for (const t of trades) {
-    const row = document.createElement("div"); row.className = "hrow";
-    const time = document.createElement("span"); time.className = "t"; time.textContent = fmtT(t.entryTime) + " UTC";
-    const side = document.createElement("span"); side.style.fontWeight = "800"; side.textContent = t.side;
-    const prices = document.createElement("span"); prices.className = "p";
-    prices.textContent = "mua " + Number(t.ask).toFixed(3) + " → " + (t.label || "—");
-    const res = document.createElement("span");
-    if (t.pnlTokens > 0) { res.className = "res w"; res.textContent = "THẮNG +" + t.pnlTokens.toFixed(2); }
-    else if (t.pnlTokens < 0) { res.className = "res l"; res.textContent = "THUA " + t.pnlTokens.toFixed(2); }
-    else { res.className = "res o"; res.textContent = "HÒA"; }
-    row.append(time, side, prices, res);
-    list.appendChild(row);
-  }
-}
-
-function render() {
-  if (!state.data) return;
-  document.getElementById("statusLine").textContent =
-    "Cập nhật " + new Date(state.data.generatedAt).toLocaleString("vi-VN");
-  renderSignal();
-  renderRounds();
 }
 
 async function loadData() {
   const res = await fetch("/api/state?t=" + Date.now(), { cache: "no-store" });
   if (!res.ok) throw new Error("HTTP " + res.status);
-  state.data = await res.json();
-  render();
+  render(await res.json());
 }
 
-async function pollChainlink() {
-  try {
-    const call = async (data) => {
-      const r = await (await fetch("https://bsc-rpc.publicnode.com", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x264990fbd0A4796A3E3d8E37C4d5F87a3aCa5Ebf", data }, "latest"] }),
-      })).json();
-      return r.result;
-    };
-    if (!pollChainlink.decDone) { try { chainDecimals = Number(BigInt(await call("0x313ce567"))); } catch (e) {} pollChainlink.decDone = true; }
-    const raw = await call("0xfeaf968c");
-    const hex = raw.slice(2);
-    const word = (i) => hex.slice(i * 64, i * 64 + 64);
-    let answer = BigInt("0x" + word(1));
-    if (answer >= (1n << 255n)) answer -= (1n << 256n);
-    const price = Number(answer) / 10 ** chainDecimals;
-    const updatedAtMs = Number(BigInt("0x" + word(3))) * 1000;
-    state.chainlink = { price, updatedAtMs };
-    const cl = document.getElementById("clMain");
-    if (cl) cl.textContent = "Chainlink (đối chiếu quyết toán): " + fmtPrice(price) + " · " + fmtMs(updatedAtMs) + " UTC";
-    if (state.spotPrice == null) {
-      const el = document.getElementById("priceMain");
-      if (el) el.textContent = fmtPrice(price);
-      const upd = document.getElementById("updMain");
-      if (upd) upd.textContent = "Chainlink (tạm thay Spot) · cập nhật " + fmtMs(updatedAtMs) + " UTC";
-    }
-  } catch (e) { /* giu nguyen gia cu */ }
-}
-
-function connectPriceWS() {
-  // Spot trade stream: tung lenh khop that tren Binance Spot, lay moc mili-giay cua chinh lenh do.
-  const ws = new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@trade");
-  let lastPaint = 0, pending = null;
-  const paint = (m) => {
-    lastPaint = Date.now();
-    state.spotPrice = +m.p;
-    state.spotUpdatedAtMs = +m.T;
-    const el = document.getElementById("priceMain");
-    if (el) el.textContent = fmtPrice(+m.p);
-    const upd = document.getElementById("updMain");
-    if (upd) upd.textContent = "Spot Binance · cập nhật " + fmtMs(+m.T) + " UTC";
-  };
-  ws.onmessage = (ev) => {
-    try {
-      const rawMsg = JSON.parse(ev.data);
-      const m = rawMsg.data || rawMsg;
-      if (!m || m.e !== "trade") return;
-      pending = m;
-      if (Date.now() - lastPaint >= 100) paint(m);
-    } catch (e) {}
-  };
-  setInterval(() => { if (pending && Date.now() - lastPaint >= 100) paint(pending); }, 100);
-  ws.onclose = () => setTimeout(connectPriceWS, 3000);
-  ws.onerror = () => { try { ws.close(); } catch (e) {} };
-}
-
-function updateCountdowns() {
-  const rc = document.getElementById("roundCountdown");
-  if (rc) {
-    const roundStart = Math.floor(Date.now() / 300000) * 300000;
-    rc.textContent = "Vòng " + fmtT(roundStart) + "–" + fmtT(roundStart + 300000) + " UTC · còn " + fmtDur(roundStart + 300000 - Date.now());
-  }
-}
-
-async function boot() {
-  try {
-    await loadData();
-    pollChainlink();
-    setInterval(pollChainlink, 2000);
-    connectPriceWS();
-    setInterval(loadData, 10000);
-    setInterval(updateCountdowns, 1000);
-  } catch (e) {
-    document.getElementById("statusLine").textContent = "Không tải được dữ liệu bot (" + e.message + ")";
-    const bs = document.getElementById("botState");
-    if (bs) bs.textContent = "LỖI KẾT NỐI";
-  }
-}
-boot();
+loadData().catch(() => {});
+setInterval(() => loadData().catch(() => {}), 5000);
 </script>
 </body>
 </html>
