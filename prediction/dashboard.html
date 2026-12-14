@@ -6,72 +6,46 @@
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>5M-DP — Bot Prediction BTC Up/Down</title>
+<title>5M-DP — BTC Up/Down</title>
 <style>
-:root{--bg:#0b0f14;--surface:#121922;--ink:#e6edf3;--muted:#8b98a5;--line:#22303f;--accent:#f0b90b;--pos:#16c784;--neg:#ea3943;--warn:#f0b90b;--chip:#1c2733;color-scheme:dark}
-.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+:root{--bg:#0b0f14;--surface:#121922;--ink:#e6edf3;--muted:#8b98a5;--line:#22303f;--accent:#f0b90b;--pos:#16c784;--neg:#ea3943;--chip:#1c2733;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px}
+main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:11px}
 .brandname{font-size:20px;font-weight:850;letter-spacing:.02em}
 .brandsub{color:var(--muted);font-size:12px}
-.topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.topright .status{margin:0}
-.heroTop{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
-.priceBox{text-align:right}
-@media (max-width:640px){.priceBox{text-align:left}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px}
-main{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-h1{font-size:23px;margin:0}
-h2{font-size:17px;margin:4px 0 0}
-.sub,.status{color:var(--muted);font-size:13px;line-height:1.55;margin:6px 0 0}
-.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.badge{display:inline-flex;align-items:center;gap:6px;background:var(--chip);color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
-.badge.warn{background:transparent;color:var(--warn)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);display:inline-block}
+.badge{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
 .dot.on{background:var(--pos)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap}
-.tabbtn{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer}
-.tabbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
-.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.35)}
-.hero.up{border-top:6px solid var(--pos)}
-.hero.down{border-top:6px solid var(--neg)}
-.hero .big{font-size:clamp(30px,6vw,44px)}
-.bar{height:8px;border-radius:99px;background:var(--line);margin-top:14px;overflow:hidden}
-.bar .fill{height:100%;background:var(--accent);width:0%}
-.tabs{position:sticky;top:8px;z-index:5;background:var(--bg);padding:6px 0}
-.hero .lab{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.08em}
-.hero .big{font-size:40px;font-weight:850;margin:6px 0 2px;line-height:1.1}
-.hero .big.up{color:var(--pos)}.hero .big.down{color:var(--neg)}
-.hero .why{color:var(--muted);font-size:14px;line-height:1.55;max-width:560px;margin:0 auto}
-.hero .price{font-size:26px;font-weight:800;margin-top:14px;font-variant-numeric:tabular-nums}
+.status{color:var(--muted);font-size:12px}
+.frame{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+.frame h2{font-size:15px;margin:0 0 12px;color:var(--muted);font-weight:700;letter-spacing:.03em}
+.big{font-size:clamp(34px,7vw,52px);font-weight:870;line-height:1.08}
+.big.up{color:var(--pos)}.big.down{color:var(--neg)}
+.why{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.5}
+.price{font-size:30px;font-weight:800;margin-top:14px;font-variant-numeric:tabular-nums}
 .upd{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px;text-align:left}
-.mini{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.mini .k{color:var(--muted);font-size:12px;font-weight:650}
-.mini .v{font-size:18px;font-weight:760;margin-top:2px;font-variant-numeric:tabular-nums}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
-.stat .k{color:var(--muted);font-size:12px;font-weight:650}
-.stat .v{font-size:21px;font-weight:760;margin-top:2px;font-variant-numeric:tabular-nums}
-.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px dashed var(--line);padding-top:9px;margin-top:9px;font-variant-numeric:tabular-nums}
-.kv span:first-child{color:var(--muted)}
-.kv b{text-align:right}
-.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.hrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.probbar{height:12px;border-radius:99px;background:var(--neg);margin-top:16px;overflow:hidden}
+.probbar .fill{height:100%;background:var(--pos);transition:width .3s ease}
+.problab{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.asks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.ask{border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
+.ask .k{color:var(--muted);font-size:12px;font-weight:650}
+.ask .v{font-size:20px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.roundline{color:var(--muted);font-size:13px;margin-top:12px;font-variant-numeric:tabular-nums}
+.list{display:flex;flex-direction:column}
+.hrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .hrow:last-child{border-bottom:0}
 .hrow .t{color:var(--muted);font-size:12px;min-width:132px}
 .hrow .p{font-variant-numeric:tabular-nums}
 .res{margin-left:auto;font-weight:800;padding:4px 10px;border-radius:999px;font-size:13px}
-.res.w{background:#ecfdf3;color:var(--pos)}
-.res.l{background:#fef3f2;color:var(--neg)}
+.res.w{background:#12312a;color:var(--pos)}
+.res.l{background:#3a1712;color:var(--neg)}
 .res.o{background:var(--chip);color:var(--accent)}
-@media (prefers-color-scheme: dark){.res.w{background:#12312a}.res.l{background:#3a1712}}
-.filters{display:flex;gap:8px;flex-wrap:wrap}
-button.fbtn{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer}
-button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
-.foot{color:var(--muted);font-size:12px;line-height:1.6}
-.pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}
+.histhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.histstats{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -82,66 +56,23 @@ button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="2" width="30" height="30" rx="8" fill="#f0b90b"/><path d="M10 22 L15 12 L20 18 L24 9" fill="none" stroke="#0b0f14" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div><div class="brandname">5M-DP</div><div class="brandsub">BTC Prediction · 5 phút</div></div>
     </div>
-    <div class="topright">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span class="badge"><span class="dot" id="liveDot"></span><span id="botState">BOT ĐANG CHẠY</span></span>
-      <span class="badge warn">PAPER</span>
       <span class="status" id="statusLine">Đang tải…</span>
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Mục hiển thị">
-    <button type="button" class="tabbtn sel" data-tab="overview">Tổng quan</button>
-    <button type="button" class="tabbtn" data-tab="analysis">Phân tích</button>
-    <button type="button" class="tabbtn" data-tab="perf">Hiệu suất</button>
-    <button type="button" class="tabbtn" data-tab="data">Dữ liệu</button>
-  </nav>
+  <section class="frame" id="signalCard" aria-label="Tín hiệu hiện tại"></section>
 
-  <section id="tab-overview">
-    <div class="hero" id="decisionHero"></div>
-    <h2 style="margin-top:16px">Báo cáo từng phiên (mỗi 5 phút)</h2>
-    <div class="list" id="roundsList" style="margin-top:10px"></div>
-    <h2 style="margin-top:16px">Lịch sử lệnh bot đã tạo</h2>
-    <div class="filters" style="margin:10px 0">
-      <button type="button" class="fbtn sel" data-filter="ALL">Tất cả coin</button>
-      <button type="button" class="fbtn" data-filter="BTCUSDT">BTC</button>
-      <button type="button" class="fbtn" data-filter="XRPUSDT">XRP</button>
-    </div>
-    <div class="list" id="historyList"></div>
+  <section class="frame" aria-label="Lịch sử lệnh">
+    <div class="histhead"><h2>Lịch sử lệnh bot tạo</h2><span class="histstats" id="histStats"></span></div>
+    <div class="list" id="historyList" style="margin-top:6px"></div>
   </section>
-
-  <section id="tab-analysis" hidden>
-    <div class="card" id="analysisCard"></div>
-  </section>
-
-  <section id="tab-perf" hidden>
-    <section class="stats" id="statsGrid" aria-label="Thống kê hiệu suất"></section>
-    <div class="card" id="equityCard" style="margin-top:12px"></div>
-    <div class="card" style="margin-top:12px">
-      <h2>Kết quả test dữ liệu cũ (proxy — không phải lệnh thật)</h2>
-      <div class="tblwrap" style="margin-top:10px"><table>
-        <thead><tr><th>Tháng</th><th>Vòng</th><th>Lệnh</th><th>Bỏ qua</th><th>Thắng</th><th>Token</th></tr></thead>
-        <tbody>
-          <tr><td>2026-06*</td><td>3.621</td><td>1.126</td><td>2.495</td><td>55%</td><td class="pos">+23,84</td></tr>
-          <tr><td>2026-07</td><td>8.928</td><td>2.488</td><td>6.440</td><td>57%</td><td class="pos">+87,12</td></tr>
-          <tr><td>2026-08</td><td>8.928</td><td>2.640</td><td>6.288</td><td>59%</td><td class="pos">+163,45</td></tr>
-          <tr><td>2026-09</td><td>8.640</td><td>2.475</td><td>6.165</td><td>59%</td><td class="pos">+167,02</td></tr>
-          <tr><td>2026-10</td><td>8.928</td><td>2.812</td><td>6.116</td><td>60%</td><td class="pos">+208,27</td></tr>
-          <tr><td>2026-11</td><td>8.640</td><td>2.875</td><td>5.765</td><td>60%</td><td class="pos">+218,06</td></tr>
-          <tr><td>2026-12*</td><td>3.854</td><td>1.136</td><td>2.718</td><td>63%</td><td class="pos">+72,36</td></tr>
-        </tbody>
-      </table></div>
-    </div>
-  </section>
-
-  <section id="tab-data" hidden>
-    <div class="card" id="dataCard"></div>
-  </section>
-
 </main>
 
 <script>
 "use strict";
-const state = { data: null, price: null, chainlink: null, spotPrice: null, spotUpdatedAtMs: null, tab: "overview", filter: "ALL" };
+const state = { data: null, spotPrice: null, spotUpdatedAtMs: null, chainlink: null };
 let chainDecimals = 8;
 
 function fmtPrice(v) {
@@ -163,23 +94,14 @@ function fmtDur(ms) {
   return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
 }
 
-function kv(card, label, value, cls) {
-  const div = document.createElement("div");
-  div.className = "kv";
-  const sp = document.createElement("span"); sp.textContent = label;
-  const b = document.createElement("b"); b.textContent = value; if (cls) b.className = cls;
-  div.append(sp, b);
-  card.appendChild(div);
-}
-
 function reasonText(ev) {
-  if (!ev) return "Bot chưa ghi nhận lượt đánh giá nào.";
+  if (!ev) return "Chưa có lượt đánh giá nào.";
   const w = ev.warnings || [];
-  if (w.includes("INVALID")) return "Nguồn giá hoặc hợp đồng không đúng — tín hiệu đã bị loại.";
-  if (w.includes("INCOMPLETE")) return "Thiếu dữ liệu giá token hoặc feed trễ — hệ thống đứng ngoài.";
-  if ((ev.reasons || []).includes("edge_below_threshold") || w.includes("NO_EDGE")) return "Lợi thế dự đoán chưa vượt ngưỡng yêu cầu.";
+  if (w.includes("INVALID")) return "Nguồn giá hoặc hợp đồng không đúng.";
+  if (w.includes("INCOMPLETE")) return "Thiếu dữ liệu giá token hoặc feed trễ.";
+  if ((ev.reasons || []).includes("edge_below_threshold") || w.includes("NO_EDGE")) return "Lợi thế chưa vượt ngưỡng yêu cầu.";
   if (w.includes("LOW_CONFIDENCE")) return "Mô hình chưa đủ tin cậy.";
-  if (w.includes("HIGH_VOLATILITY")) return "Biến động đang bất thường — hệ thống thận trọng.";
+  if (w.includes("HIGH_VOLATILITY")) return "Biến động đang bất thường.";
   if (w.includes("POOR_LIQUIDITY")) return "Thanh khoản kém, giá mua có thể bị trượt.";
   return "Chưa đủ lợi thế so với giá mua thực tế.";
 }
@@ -191,124 +113,100 @@ function currentDecision(d) {
   return { kind: "NONE", side: "NO_TRADE", ev: d.lastEvaluation };
 }
 
-function renderDecision() {
+function renderSignal() {
   const d = state.data;
-  const hero = document.getElementById("decisionHero");
-  hero.innerHTML = "";
+  const card = document.getElementById("signalCard");
+  card.innerHTML = "";
   const dec = currentDecision(d);
-  hero.className = "hero" + (dec.kind !== "NONE" ? " " + dec.side.toLowerCase() : "");
   const ev = d.lastEvaluation;
-  const lab = document.createElement("div"); lab.className = "lab"; lab.textContent = "QUYẾT ĐỊNH HIỆN TẠI";
-  const big = document.createElement("div"); big.className = "big";
-  const why = document.createElement("div"); why.className = "why";
+  const curRound = Math.floor(Date.now() / 300000) * 300000;
+  const pred = d.lastPrediction && d.lastPrediction.roundStart === curRound ? d.lastPrediction : null;
+
+  const big = document.createElement("div");
+  big.className = "big";
+  const why = document.createElement("div");
+  why.className = "why";
+  let pUp = null;
   if (dec.kind === "OPEN") {
-    big.textContent = "ĐANG MỞ LỆNH " + dec.side + " (PAPER)";
+    big.textContent = "ĐANG MỞ " + dec.side + " (PAPER)";
     big.classList.add(dec.side === "UP" ? "up" : "down");
-    why.textContent = "Bot đã vào lệnh giấy cho vòng này. Chờ quyết toán theo giá hợp đồng khi vòng kết thúc.";
+    why.textContent = "Đã vào lệnh giấy tại giá mua " + Number(dec.t.ask).toFixed(3) + " · chờ quyết toán khi vòng kết thúc.";
+    pUp = dec.t.pUp;
   } else if (dec.kind === "ALERT") {
-    big.textContent = "TÍN HIỆU " + dec.side + " — CHỜ XÁC NHẬN";
+    big.textContent = "TÍN HIỆU " + dec.side;
     big.classList.add(dec.side === "UP" ? "up" : "down");
-    why.textContent = "Edge vừa đủ ngưỡng; bot chỉ khớp lệnh giấy nếu edge vẫn còn ở lần kiểm tra kế tiếp, hết hạn là tín hiệu bị thu hồi.";
+    why.textContent = "Edge vừa đủ ngưỡng; bot chỉ khớp lệnh giấy nếu edge còn ở lần kiểm tra kế tiếp.";
+    pUp = dec.t.pUp;
+  } else if (pred && pred.pUp != null) {
+    const lean = pred.pUp >= 0.5 ? "UP" : "DOWN";
+    big.textContent = "DỰ ĐOÁN " + lean;
+    big.classList.add(lean === "UP" ? "up" : "down");
+    why.textContent = "Chốt lúc +" + pred.elapsedSec + "s đầu phiên · " + reasonText(ev);
+    pUp = pred.pUp;
+  } else if (ev && ev.pUp != null) {
+    const lean = ev.pUp >= 0.5 ? "UP" : "DOWN";
+    big.textContent = "DỰ ĐOÁN " + lean;
+    big.classList.add(lean === "UP" ? "up" : "down");
+    why.textContent = "P(UP) " + Math.round(ev.pUp * 100) + "% · " + reasonText(ev);
+    pUp = ev.pUp;
   } else {
-    if (ev && ev.pUp != null) {
-      const lean = ev.pUp >= 0.5 ? "UP" : "DOWN";
-      big.textContent = "DỰ ĐOÁN " + lean + " — CHƯA VÀO LỆNH";
-      big.classList.add(lean === "UP" ? "up" : "down");
-      why.textContent = "P(UP) " + Math.round(ev.pUp * 100) + "% · " + reasonText(ev);
-    } else {
-      big.textContent = "CHỜ TÍN HIỆU";
-      why.textContent = reasonText(ev);
-    }
+    big.textContent = "CHỜ TÍN HIỆU";
+    why.textContent = reasonText(ev);
   }
-  const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain";
-  priceEl.textContent = fmtPrice(state.spotPrice ?? (state.chainlink ? state.chainlink.price : state.price));
-  const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain";
-  upd.textContent = state.spotPrice != null ? ("Spot Binance · cập nhật " + fmtMs(state.spotUpdatedAtMs) + " UTC") : "Đang kết nối Spot Binance…";
-  const clEl = document.createElement("div"); clEl.className = "upd"; clEl.id = "clMain";
-  clEl.textContent = state.chainlink ? ("Chainlink (đối chiếu quyết toán): " + fmtPrice(state.chainlink.price) + " · " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Chainlink (đối chiếu): đang lấy…";
-  const topRow = document.createElement("div"); topRow.className = "heroTop";
-  const leftBox = document.createElement("div"); leftBox.append(lab, big, why);
-  const priceBox = document.createElement("div"); priceBox.className = "priceBox"; priceBox.append(priceEl, upd, clEl);
-  topRow.append(leftBox, priceBox);
-  hero.appendChild(topRow);
 
-  const now = Date.now();
-  const roundStart = dec.kind !== "NONE" && dec.t && dec.t.roundStart ? dec.t.roundStart : Math.floor(now / 300000) * 300000;
-  const grid = document.createElement("div"); grid.className = "grid2";
-  const mini = (k, v) => {
-    const m = document.createElement("div"); m.className = "mini";
-    const kk = document.createElement("div"); kk.className = "k"; kk.textContent = k;
-    const vv = document.createElement("div"); vv.className = "v"; vv.textContent = v;
-    m.append(kk, vv); grid.appendChild(m);
+  const priceEl = document.createElement("div");
+  priceEl.className = "price"; priceEl.id = "priceMain";
+  priceEl.textContent = fmtPrice(state.spotPrice ?? (state.chainlink ? state.chainlink.price : null));
+  const upd = document.createElement("div");
+  upd.className = "upd"; upd.id = "updMain";
+  upd.textContent = state.spotPrice != null ? ("Spot Binance · " + fmtMs(state.spotUpdatedAtMs) + " UTC") : "Đang kết nối Spot…";
+  const cl = document.createElement("div");
+  cl.className = "upd"; cl.id = "clMain";
+  cl.textContent = state.chainlink ? ("Chainlink đối chiếu: " + fmtPrice(state.chainlink.price) + " · " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Chainlink: đang lấy…";
+  card.append(big, why, priceEl, upd, cl);
+
+  // Thanh xac suat UP/DOWN (pUp uu tien tu lenh/alert/prediction chot, khong chay theo gia sau do)
+  const bar = document.createElement("div");
+  bar.className = "probbar"; bar.style.marginTop = "16px";
+  const fill = document.createElement("div");
+  fill.className = "fill"; fill.id = "probFill";
+  fill.style.width = (pUp != null ? Math.round(Math.max(0, Math.min(1, pUp)) * 100) : 50) + "%";
+  bar.appendChild(fill);
+  const lab = document.createElement("div");
+  lab.style.display = "flex"; lab.style.justifyContent = "space-between"; lab.style.marginTop = "6px";
+  lab.style.fontSize = "13px"; lab.style.fontWeight = "700"; lab.style.fontVariantNumeric = "tabular-nums";
+  const lDown = document.createElement("span"); lDown.style.color = "var(--neg)";
+  lDown.textContent = "DOWN " + (pUp != null ? Math.round((1 - pUp) * 100) + "%" : "—");
+  const lUp = document.createElement("span"); lUp.style.color = "var(--pos)";
+  lUp.textContent = "UP " + (pUp != null ? Math.round(pUp * 100) + "%" : "—");
+  lab.append(lDown, lUp);
+  card.append(bar, lab);
+
+  const asks = document.createElement("div");
+  asks.className = "asks";
+  const mkAsk = (label, val) => {
+    const box = document.createElement("div"); box.className = "ask";
+    const k = document.createElement("div"); k.className = "k"; k.textContent = label;
+    const v = document.createElement("div"); v.className = "v"; v.textContent = val;
+    box.append(k, v); return box;
   };
-  const pUp = dec.kind === "OPEN" || dec.kind === "ALERT" ? dec.t.pUp : (ev ? ev.pUp : null);
-  mini("Xác suất UP", pUp != null ? Math.round(pUp * 100) + "%" : "Chưa đủ dữ liệu");
-  mini("Xác suất DOWN", pUp != null ? Math.round((1 - pUp) * 100) + "%" : "Chưa đủ dữ liệu");
-  mini("Giá mua UP", ev && ev.upAsk != null ? Number(ev.upAsk).toFixed(3) : (dec.t && dec.side === "UP" ? Number(dec.t.ask).toFixed(3) : "Đang theo dõi"));
-  mini("Giá mua DOWN", ev && ev.downAsk != null ? Number(ev.downAsk).toFixed(3) : (dec.t && dec.side === "DOWN" ? Number(dec.t.ask).toFixed(3) : "Đang theo dõi"));
-  mini("Vòng hiện tại", fmtT(roundStart) + "–" + fmtT(roundStart + 300000));
-  mini("Còn lại của vòng", "");
-  grid.lastChild.querySelector(".v").id = "roundCountdown";
-  hero.appendChild(grid);
-  const bar = document.createElement("div"); bar.className = "bar";
-  const fill = document.createElement("div"); fill.className = "fill"; fill.id = "roundProgress";
-  bar.appendChild(fill); hero.appendChild(bar);
-  if (ev && ev.checkpoint) {
-    kv(hero, "Mốc kiểm tra đầu phiên", ev.checkpoint + " · " + ev.action + " · đã qua " + (ev.elapsedSec ?? "—") + "s");
-  }
-  if (dec.kind === "OPEN") {
-    kv(hero, "Giá mua đã khớp (paper)", Number(dec.t.ask).toFixed(3));
-    kv(hero, "Edge lúc vào", (dec.t.edge >= 0 ? "+" : "") + Number(dec.t.edge).toFixed(3));
-    if (dec.t.signalId) kv(hero, "Signal ID", String(dec.t.signalId).slice(0, 8) + "…");
-  }
+  asks.append(
+    mkAsk("Mua UP", (dec.kind === "OPEN" && dec.side === "UP") ? Number(dec.t.ask).toFixed(3) : (ev && ev.upAsk != null ? Number(ev.upAsk).toFixed(3) : "—")),
+    mkAsk("Mua DOWN", (dec.kind === "OPEN" && dec.side === "DOWN") ? Number(dec.t.ask).toFixed(3) : (ev && ev.downAsk != null ? Number(ev.downAsk).toFixed(3) : "—")),
+  );
+  card.appendChild(asks);
+
+  const roundLine = document.createElement("div");
+  roundLine.className = "upd";
+  roundLine.style.marginTop = "12px";
+  roundLine.id = "roundCountdown";
+  roundLine.textContent = "Vòng " + fmtT(curRound) + "–" + fmtT(curRound + 300000) + " UTC · còn " + fmtDur(curRound + 300000 - Date.now());
+  card.appendChild(roundLine);
   if (dec.kind === "ALERT") {
-    kv(hero, "Hết hạn tín hiệu", fmtT(dec.t.expiresAt) + " UTC");
-  }
-  updateCountdowns();
-}
-
-function updateCountdowns() {
-  const rp = document.getElementById("roundProgress");
-  if (rp) { const rs = Math.floor(Date.now() / 300000) * 300000; rp.style.width = Math.min(100, (Date.now() - rs) / 3000) + "%"; }
-  const rc = document.getElementById("roundCountdown");
-  if (rc) {
-    const roundStart = Math.floor(Date.now() / 300000) * 300000;
-    rc.textContent = fmtDur(roundStart + 300000 - Date.now());
-  }
-  const ac = document.getElementById("alertCountdown");
-  const dec = state.data ? currentDecision(state.data) : null;
-  if (ac && dec && dec.kind === "ALERT") ac.textContent = "còn " + fmtDur(dec.t.expiresAt - Date.now());
-}
-
-function renderRounds() {
-  const list = document.getElementById("roundsList");
-  if (!list) return;
-  list.innerHTML = "";
-  const rounds = state.data.rounds || [];
-  if (!rounds.length) {
-    const d = document.createElement("div");
-    d.className = "hrow";
-    d.textContent = "Bot chưa ghi nhận phiên nào. Mỗi phiên 5 phút sẽ có một dòng tại đây kể cả khi NO TRADE.";
-    list.appendChild(d);
-    return;
-  }
-  for (const g of rounds) {
-    const row = document.createElement("div"); row.className = "hrow";
-    const time = document.createElement("span"); time.className = "t";
-    time.textContent = fmtT(g.roundStart) + "–" + fmtT(g.roundStart + 300000) + " UTC";
-    const dec = document.createElement("span");
-    const leanP = g.earlyPUp ?? g.lastPUp;
-    const leanTxt = leanP != null ? (" · Lean đầu phiên " + (leanP >= 0.5 ? "UP" : "DOWN") + " " + Math.round(leanP * 100) + "%") : "";
-    dec.textContent = (g.outcome === "LIVE" ? "Đang diễn ra" : (g.outcome === "NO_TRADE" ? "Chờ — edge chưa đủ" : "Đã vào lệnh")) + leanTxt;
-    dec.style.fontWeight = "700";
-    const res = document.createElement("span");
-    if (g.outcome === "LIVE") { res.className = "res o"; res.textContent = "ĐANG DIỄN RA"; }
-    else if (g.outcome === "NO_TRADE") { res.className = "res o"; res.textContent = "NO TRADE"; }
-    else if (g.pnlTokens != null && g.pnlTokens > 0) { res.className = "res w"; res.textContent = "THẮNG +" + Number(g.pnlTokens).toFixed(2); }
-    else if (g.pnlTokens != null && g.pnlTokens < 0) { res.className = "res l"; res.textContent = "THUA " + Number(g.pnlTokens).toFixed(2); }
-    else { res.className = "res o"; res.textContent = g.outcome || "—"; }
-    row.append(time, dec, res);
-    list.appendChild(row);
+    const exp = document.createElement("div");
+    exp.className = "upd";
+    exp.textContent = "Tín hiệu hết hạn lúc " + fmtT(dec.t.expiresAt) + " UTC";
+    card.appendChild(exp);
   }
 }
 
@@ -316,10 +214,14 @@ function renderHistory() {
   const list = document.getElementById("historyList");
   list.innerHTML = "";
   const trades = state.data.trades || [];
+  const wins = trades.filter(t => t.pnlTokens > 0).length;
+  const net = trades.reduce((a, t) => a + t.pnlTokens, 0);
+  document.getElementById("histStats").textContent = trades.length
+    ? trades.length + " lệnh đã đóng · thắng " + Math.round(wins / trades.length * 100) + "% · " + (net >= 0 ? "+" : "") + net.toFixed(2) + " token"
+    : "0 lệnh đã đóng";
   if (!trades.length) {
-    const d = document.createElement("div");
-    d.className = "hrow";
-    d.textContent = "Chưa có lệnh nào do bot tạo. Lịch sử chỉ gồm các lệnh bot thực sự vào từ lúc khởi động.";
+    const d = document.createElement("div"); d.className = "hrow";
+    d.textContent = "Chưa có lệnh nào do bot tạo.";
     list.appendChild(d);
     return;
   }
@@ -328,7 +230,7 @@ function renderHistory() {
     const time = document.createElement("span"); time.className = "t"; time.textContent = fmtT(t.entryTime) + " UTC";
     const side = document.createElement("span"); side.style.fontWeight = "800"; side.textContent = t.side;
     const prices = document.createElement("span"); prices.className = "p";
-    prices.textContent = "mua " + Number(t.ask).toFixed(3) + " → kết quả " + (t.label || "—");
+    prices.textContent = "mua " + Number(t.ask).toFixed(3) + " → " + (t.label || "—");
     const res = document.createElement("span");
     if (t.pnlTokens > 0) { res.className = "res w"; res.textContent = "THẮNG +" + t.pnlTokens.toFixed(2); }
     else if (t.pnlTokens < 0) { res.className = "res l"; res.textContent = "THUA " + t.pnlTokens.toFixed(2); }
@@ -338,107 +240,12 @@ function renderHistory() {
   }
 }
 
-function renderAnalysis() {
-  const card = document.getElementById("analysisCard");
-  card.innerHTML = "";
-  const ev = state.data.lastEvaluation;
-  const h = document.createElement("h2"); h.textContent = "Phân tích lượt đánh giá gần nhất";
-  card.appendChild(h);
-  if (!ev) {
-    const p = document.createElement("p"); p.className = "sub"; p.textContent = "Bot chưa ghi nhận lượt đánh giá nào.";
-    card.appendChild(p); return;
-  }
-  kv(card, "Thời điểm đánh giá", fmtT(ev.ts) + " UTC");
-  kv(card, "Quyết định", ev.action);
-  kv(card, "Xác suất UP", ev.pUp != null ? Math.round(ev.pUp * 100) + "%" : "Chưa đủ dữ liệu");
-  kv(card, "Giá mua UP / DOWN", (ev.upAsk ?? "—") + " / " + (ev.downAsk ?? "—"));
-  kv(card, "Edge UP / DOWN", (ev.edgeUp ?? "—") + " / " + (ev.edgeDown ?? "—"));
-  kv(card, "Cảnh báo", ev.warnings && ev.warnings.length ? ev.warnings.join(", ") : "không");
-  const f = ev.features;
-  if (!f) {
-    const p = document.createElement("p"); p.className = "sub";
-    p.textContent = "Chưa có đặc trưng chi tiết (order flow/momentum) cho lượt đánh giá này — bot ghi đặc trưng từ các lượt sau khi cập nhật.";
-    card.appendChild(p); return;
-  }
-  kv(card, "Order flow Spot 1m / 3m", (f.m1?.ofiSpot1m ?? "—") + " / " + (f.m1?.ofiSpot3m ?? "—"));
-  kv(card, "Order flow Futures 1m / 3m", (f.m1?.ofiFut1m ?? "—") + " / " + (f.m1?.ofiFut3m ?? "—"));
-  kv(card, "Absorption (hấp thụ)", f.m2?.absorption ?? "—");
-  kv(card, "Momentum 10s / 30s", (f.m3?.ret10sNorm ?? "chưa có dữ liệu tick") + " / " + (f.m3?.ret30sNorm ?? "chưa có dữ liệu tick"));
-  kv(card, "Momentum 1m / 3m (chuẩn hóa ATR)", (f.m3?.ret1mNorm ?? "—") + " / " + (f.m3?.ret3mNorm ?? "—"));
-  kv(card, "Biến động & chế độ", (f.m4?.regime ?? "—") + " · vol ratio " + (f.m4?.volRatio ?? "—") + " · ER " + (f.m4?.efficiencyRatio ?? "—"));
-}
-
-function renderPerf() {
-  const trades = (state.data.trades || []).slice().sort((a, b) => a.exitTime - b.exitTime);
-  const nets = trades.map(t => t.pnlTokens);
-  const closed = nets.length;
-  const wins = nets.filter(x => x > 0).length;
-  const gp = nets.filter(x => x > 0).reduce((a, b) => a + b, 0);
-  const gl = -nets.filter(x => x < 0).reduce((a, b) => a + b, 0);
-  const briers = trades.map(t => t.brier).filter(v => v != null);
-  const cards = [
-    ["Tổng lệnh đã đóng", closed],
-    ["Thắng", closed ? Math.round(wins / closed * 100) + "%" : "Chưa đủ dữ liệu"],
-    ["Lãi/lỗ paper (token)", closed ? ((nets.reduce((a, b) => a + b, 0) >= 0 ? "+" : "") + nets.reduce((a, b) => a + b, 0).toFixed(2)) : "0.00"],
-    ["Profit Factor", closed && gl > 0 ? (gp / gl).toFixed(2) : "Chưa đủ dữ liệu"],
-    ["Brier Score", briers.length ? (briers.reduce((a, b) => a + b, 0) / briers.length).toFixed(4) : "Chưa đủ dữ liệu"],
-  ];
-  document.getElementById("statsGrid").innerHTML = cards.map(([k, v]) =>
-    `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
-
-  const box = document.getElementById("equityCard");
-  box.innerHTML = "";
-  const h = document.createElement("h2"); h.textContent = "Lịch sử lợi nhuận (token)";
-  box.appendChild(h);
-  if (closed < 1) {
-    const p = document.createElement("p"); p.className = "sub"; p.textContent = "Chưa có giao dịch đã đóng để vẽ biểu đồ.";
-    box.appendChild(p); return;
-  }
-  let eq = 0; const pts = [0];
-  for (const x of nets) { eq += x; pts.push(eq); }
-  const w = 640, hgt = 160, min = Math.min(0, ...pts), max = Math.max(0, ...pts);
-  const sx = i => (i / (pts.length - 1) * (w - 20) + 10).toFixed(1);
-  const sy = v => (hgt - 12 - (v - min) / ((max - min) || 1) * (hgt - 24)).toFixed(1);
-  const line = pts.map((v, i) => sx(i) + "," + sy(v)).join(" ");
-  const zeroY = sy(0);
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 " + w + " " + hgt);
-  svg.setAttribute("width", "100%"); svg.setAttribute("height", "160");
-  svg.innerHTML = `<line x1="10" y1="${zeroY}" x2="${w - 10}" y2="${zeroY}" stroke="var(--line)" stroke-dasharray="4 4"/><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${line}"/>`;
-  box.appendChild(svg);
-}
-
-function renderDataTab() {
-  const card = document.getElementById("dataCard");
-  card.innerHTML = "";
-  const h = document.createElement("h2"); h.textContent = "Nguồn dữ liệu & chất lượng";
-  card.appendChild(h);
-  const clAge = state.chainlink ? Math.max(0, Math.round((Date.now() - state.chainlink.updatedAtMs) / 1000)) : null;
-  kv(card, "Giá Spot Binance (phân tích)", fmtPrice(state.spotPrice) + (state.spotUpdatedAtMs ? " · " + fmtMs(state.spotUpdatedAtMs) + " UTC" : ""));
-  kv(card, "Chainlink BTC/USD (đối chiếu)", state.chainlink ? fmtPrice(state.chainlink.price) + " · cập nhật " + fmtMs(state.chainlink.updatedAtMs) + " UTC · tuổi " + clAge + "s" : "đang lấy…");
-  const ev = state.data.lastEvaluation;
-  kv(card, "Đánh giá gần nhất", ev ? (ev.action + " · " + fmtT(ev.ts) + " UTC") : "chưa có");
-  kv(card, "Cảnh báo dữ liệu", ev && ev.warnings && ev.warnings.length ? ev.warnings.join(", ") : "không");
-  kv(card, "Nguồn giá của đánh giá gần nhất", ev ? (ev.priceSource || "—") : "—");
-  kv(card, "Số bản ghi đánh giá", state.data.evaluationsCount ?? "—");
-  kv(card, "Số tín hiệu đã ghi", state.data.signalsCount ?? "—");
-  const p = document.createElement("p"); p.className = "sub";
-  p.textContent = "Quyết toán luôn theo giá của chính hợp đồng khi vòng kết thúc; dữ liệu INCOMPLETE/INVALID không được dùng làm tín hiệu chính thức.";
-  card.appendChild(p);
-}
-
 function render() {
   if (!state.data) return;
-  document.getElementById("statusLine").innerHTML =
-    "Cập nhật lúc <b>" + new Date(state.data.generatedAt).toLocaleString("vi-VN") + "</b> · bot Prediction (paper)";
-  const bs = document.getElementById("botState");
-  if (bs) bs.textContent = "BOT ĐANG CHẠY";
-  renderDecision();
-  renderRounds();
+  document.getElementById("statusLine").textContent =
+    "Cập nhật " + new Date(state.data.generatedAt).toLocaleString("vi-VN");
+  renderSignal();
   renderHistory();
-  renderAnalysis();
-  renderPerf();
-  renderDataTab();
 }
 
 async function loadData() {
@@ -474,19 +281,17 @@ async function pollChainlink() {
       const upd = document.getElementById("updMain");
       if (upd) upd.textContent = "Chainlink (tạm thay Spot) · cập nhật " + fmtMs(updatedAtMs) + " UTC";
     }
-    if (state.tab === "data") renderDataTab();
   } catch (e) { /* giu nguyen gia cu */ }
 }
 
 function connectPriceWS() {
-  // Kanh trade cua Spot (tung lenh khop that) - chuan nhat so voi san Binance Spot.
+  // Spot trade stream: tung lenh khop that tren Binance Spot, lay moc mili-giay cua chinh lenh do.
   const ws = new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@trade");
   let lastPaint = 0, pending = null;
   const paint = (m) => {
     lastPaint = Date.now();
     state.spotPrice = +m.p;
     state.spotUpdatedAtMs = +m.T;
-    state.price = +m.p;
     const el = document.getElementById("priceMain");
     if (el) el.textContent = fmtPrice(+m.p);
     const upd = document.getElementById("updMain");
@@ -506,23 +311,13 @@ function connectPriceWS() {
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
 
-document.querySelectorAll("[data-tab]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    state.tab = btn.getAttribute("data-tab");
-    document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("sel", b === btn));
-    for (const t of ["overview", "analysis", "perf", "data"]) {
-      document.getElementById("tab-" + t).hidden = state.tab !== t;
-    }
-    render();
-  });
-});
-document.querySelectorAll("[data-filter]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    state.filter = btn.getAttribute("data-filter");
-    document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("sel", b === btn));
-    renderHistory();
-  });
-});
+function updateCountdowns() {
+  const rc = document.getElementById("roundCountdown");
+  if (rc) {
+    const roundStart = Math.floor(Date.now() / 300000) * 300000;
+    rc.textContent = "Vòng " + fmtT(roundStart) + "–" + fmtT(roundStart + 300000) + " UTC · còn " + fmtDur(roundStart + 300000 - Date.now());
+  }
+}
 
 async function boot() {
   try {
@@ -533,7 +328,7 @@ async function boot() {
     setInterval(loadData, 10000);
     setInterval(updateCountdowns, 1000);
   } catch (e) {
-    document.getElementById("statusLine").textContent = "Không tải được dữ liệu bot (" + e.message + ") — kiểm tra dashboard server đang chạy.";
+    document.getElementById("statusLine").textContent = "Không tải được dữ liệu bot (" + e.message + ")";
     const bs = document.getElementById("botState");
     if (bs) bs.textContent = "LỖI KẾT NỐI";
   }
