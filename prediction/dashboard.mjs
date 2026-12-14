@@ -17,6 +17,30 @@ async function readJsonl(name) {
 
 async function buildState() {
   const [signals, trades, evaluations] = await Promise.all([readJsonl("paper_signals.jsonl"), readJsonl("paper_trades.jsonl"), readJsonl("paper_evaluations.jsonl")]);
+  // Bao cao tung phien: gom cac lan danh gia theo roundStart (ke ca NO_TRADE)
+  const byRound = new Map();
+  for (const ev of evaluations) {
+    if (!ev || ev.roundStart == null) continue;
+    let g = byRound.get(ev.roundStart);
+    if (!g) { g = { roundStart: ev.roundStart, evals: 0, bestEdgeUp: null, bestEdgeDown: null, finalAction: null, lastTs: 0, warnings: [] }; byRound.set(ev.roundStart, g); }
+    g.evals += 1;
+    if (ev.edgeUp != null) g.bestEdgeUp = g.bestEdgeUp == null ? ev.edgeUp : Math.max(g.bestEdgeUp, ev.edgeUp);
+    if (ev.edgeDown != null) g.bestEdgeDown = g.bestEdgeDown == null ? ev.edgeDown : Math.max(g.bestEdgeDown, ev.edgeDown);
+    if (ev.ts >= g.lastTs) { g.lastTs = ev.ts; g.finalAction = ev.action; g.warnings = ev.warnings || []; }
+  }
+  const tradeByRound = new Map(trades.map(t => [t.roundStart, t]));
+  const rounds = [...byRound.values()]
+    .sort((a, b) => b.roundStart - a.roundStart)
+    .slice(0, 48)
+    .map(g => {
+      const tr = tradeByRound.get(g.roundStart);
+      const ended = g.roundStart + 300000 <= Date.now();
+      return {
+        ...g,
+        outcome: tr ? tr.label : (ended ? "NO_TRADE" : "LIVE"),
+        pnlTokens: tr ? tr.pnlTokens : null,
+      };
+    });
   let open = {};
   try { open = JSON.parse(await readFile(join(HERE, "paper_state.json"), "utf-8")) || {}; } catch (e) {}
   let alertsState = {};
@@ -28,6 +52,7 @@ async function buildState() {
     open: openList,
     lastSignal: [...signals].reverse().find(s => s.ask != null) || null,
     activeAlerts,
+    rounds,
     lastEvaluation: evaluations.length ? evaluations[evaluations.length - 1] : null,
     signals: signals.slice(-50),
     trades: trades.slice().sort((a, b) => b.entryTime - a.entryTime),

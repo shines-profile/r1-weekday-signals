@@ -60,6 +60,11 @@ h2{font-size:17px;margin:4px 0 0}
   </section>
 
   <section>
+    <h2>Báo cáo từng phiên (mỗi 5 phút)</h2>
+    <div class="list" id="roundsList" style="margin-top:10px"></div>
+  </section>
+
+  <section>
     <h2>Lịch sử lệnh bot đã tạo</h2>
     <div class="list" id="historyList" style="margin-top:10px"></div>
   </section>
@@ -160,7 +165,39 @@ function render() {
       card.appendChild(note);
     }
   }
+  renderRounds();
   renderHistory();
+}
+
+function renderRounds() {
+  const list = document.getElementById("roundsList");
+  if (!list) return;
+  list.innerHTML = "";
+  const rounds = state.data.rounds || [];
+  if (!rounds.length) {
+    const d = document.createElement("div");
+    d.className = "hrow";
+    d.textContent = "Bot chưa ghi nhận phiên nào. Mỗi phiên 5 phút sẽ có một dòng tại đây kể cả khi NO TRADE.";
+    list.appendChild(d);
+    return;
+  }
+  for (const g of rounds) {
+    const row = document.createElement("div"); row.className = "hrow";
+    const time = document.createElement("span"); time.className = "t";
+    time.textContent = fmtT(g.roundStart) + "–" + fmtT(g.roundStart + 300000) + " UTC";
+    const edge = document.createElement("span"); edge.className = "p";
+    edge.textContent = "Edge tốt nhất UP " + (g.bestEdgeUp ?? "—") + " / DOWN " + (g.bestEdgeDown ?? "—");
+    const warn = document.createElement("span"); warn.style.color = "var(--muted)"; warn.style.fontSize = "12px";
+    warn.textContent = (g.warnings && g.warnings.length ? g.warnings.join(", ") : "") + " · " + g.evals + " lần đánh giá";
+    const res = document.createElement("span");
+    if (g.outcome === "LIVE") { res.className = "res o"; res.textContent = "ĐANG DIỄN RA"; }
+    else if (g.outcome === "NO_TRADE") { res.className = "res o"; res.textContent = "NO TRADE"; }
+    else if (g.pnlTokens != null && g.pnlTokens > 0) { res.className = "res w"; res.textContent = "THẮNG +" + Number(g.pnlTokens).toFixed(2); }
+    else if (g.pnlTokens != null && g.pnlTokens < 0) { res.className = "res l"; res.textContent = "THUA " + Number(g.pnlTokens).toFixed(2); }
+    else { res.className = "res o"; res.textContent = g.outcome || "—"; }
+    row.append(time, edge, warn, res);
+    list.appendChild(row);
+  }
 }
 
 function renderHistory() {
