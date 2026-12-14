@@ -8,9 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>5M-DP — Bot Prediction BTC Up/Down</title>
 <style>
-:root{--bg:#f6f7f9;--surface:#fff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#175cd3;--pos:#067647;--neg:#b42318;--warn:#b54708;--chip:#eef2ff;color-scheme:light}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0c1116;--surface:#141b22;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3540;--accent:#6ea8ff;--pos:#32d583;--neg:#f97066;--warn:#fdb022;--chip:#1d2b45;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0c1116;--surface:#141b22;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3540;--accent:#6ea8ff;--pos:#32d583;--neg:#f97066;--warn:#fdb022;--chip:#1d2b45;color-scheme:dark}
+:root{--bg:#0b0f14;--surface:#121922;--ink:#e6edf3;--muted:#8b98a5;--line:#22303f;--accent:#f0b90b;--pos:#16c784;--neg:#ea3943;--warn:#f0b90b;--chip:#1c2733;color-scheme:dark}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px}
+.brandname{font-size:20px;font-weight:850;letter-spacing:.02em}
+.brandsub{color:var(--muted);font-size:12px}
+.topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topright .status{margin:0}
+.heroTop{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.priceBox{text-align:right}
+@media (max-width:640px){.priceBox{text-align:left}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px}
 main{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
@@ -25,7 +32,7 @@ h2{font-size:17px;margin:4px 0 0}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tabbtn{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer}
 .tabbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
-.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .hero.up{border-top:6px solid var(--pos)}
 .hero.down{border-top:6px solid var(--neg)}
 .hero .big{font-size:clamp(30px,6vw,44px)}
@@ -70,15 +77,17 @@ button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
 </head>
 <body>
 <main>
-  <div>
-    <h1>5M-DP · BTC Prediction</h1>
-    <p class="sub">Bot dự đoán BTC Up/Down theo từng vòng 5 phút — chỉ báo lệnh khi có lợi thế thật sau phí.</p>
-    <div class="badges">
-      <span class="badge"><span class="dot" id="liveDot"></span><span id="botState">BOT ĐANG CHẠY</span></span>
-      <span class="badge warn">PAPER — chưa dùng tiền thật</span>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="2" width="30" height="30" rx="8" fill="#f0b90b"/><path d="M10 22 L15 12 L20 18 L24 9" fill="none" stroke="#0b0f14" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><div class="brandname">5M-DP</div><div class="brandsub">BTC Prediction · 5 phút</div></div>
     </div>
-    <p class="status" id="statusLine">Đang tải…</p>
-  </div>
+    <div class="topright">
+      <span class="badge"><span class="dot" id="liveDot"></span><span id="botState">BOT ĐANG CHẠY</span></span>
+      <span class="badge warn">PAPER</span>
+      <span class="status" id="statusLine">Đang tải…</span>
+    </div>
+  </header>
 
   <nav class="tabs" aria-label="Mục hiển thị">
     <button type="button" class="tabbtn sel" data-tab="overview">Tổng quan</button>
@@ -109,7 +118,6 @@ button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
     <div class="card" id="equityCard" style="margin-top:12px"></div>
     <div class="card" style="margin-top:12px">
       <h2>Kết quả test dữ liệu cũ (proxy — không phải lệnh thật)</h2>
-      <p class="sub">180 ngày nến 1m Spot/Futures, quyết định sau 60 giây của vòng, kịch bản giá thị trường theo biến động 24h + phí 2% + trượt 1%. Tháng thua: không có tháng nào âm theo kịch bản này.</p>
       <div class="tblwrap" style="margin-top:10px"><table>
         <thead><tr><th>Tháng</th><th>Vòng</th><th>Lệnh</th><th>Bỏ qua</th><th>Thắng</th><th>Token</th></tr></thead>
         <tbody>
@@ -122,7 +130,6 @@ button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
           <tr><td>2026-12*</td><td>3.854</td><td>1.136</td><td>2.718</td><td>63%</td><td class="pos">+72,36</td></tr>
         </tbody>
       </table></div>
-      <p class="sub">* Tháng không trọn. Tổng: 51.539 vòng, vào lệnh 15.552, bỏ qua (NO TRADE) 35.987 vòng (69,8%).</p>
     </div>
   </section>
 
@@ -130,7 +137,6 @@ button.fbtn.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
     <div class="card" id="dataCard"></div>
   </section>
 
-  <p class="foot">Spot Binance là giá chính để so khớp với app Binance; Chainlink ở dòng đối chiếu là nguồn quyết toán của hợp đồng 5 phút. Mọi tín hiệu đều là paper — không phải lời khuyên đầu tư và chưa dùng tiền thật.</p>
 </main>
 
 <script>
@@ -213,7 +219,11 @@ function renderDecision() {
   upd.textContent = state.spotPrice != null ? ("Spot Binance · cập nhật " + fmtMs(state.spotUpdatedAtMs) + " UTC") : "Đang kết nối Spot Binance…";
   const clEl = document.createElement("div"); clEl.className = "upd"; clEl.id = "clMain";
   clEl.textContent = state.chainlink ? ("Chainlink (đối chiếu quyết toán): " + fmtPrice(state.chainlink.price) + " · " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Chainlink (đối chiếu): đang lấy…";
-  hero.append(lab, big, why, priceEl, upd, clEl);
+  const topRow = document.createElement("div"); topRow.className = "heroTop";
+  const leftBox = document.createElement("div"); leftBox.append(lab, big, why);
+  const priceBox = document.createElement("div"); priceBox.className = "priceBox"; priceBox.append(priceEl, upd, clEl);
+  topRow.append(leftBox, priceBox);
+  hero.appendChild(topRow);
 
   const now = Date.now();
   const roundStart = dec.kind !== "NONE" && dec.t && dec.t.roundStart ? dec.t.roundStart : Math.floor(now / 300000) * 300000;
