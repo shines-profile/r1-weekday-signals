@@ -16,7 +16,9 @@ header{display:flex;align-items:baseline;gap:10px}
 h1{font-size:20px;font-weight:850;margin:0}
 header .sub{color:var(--muted);font-size:13px}
 .frame{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
-.big{font-size:clamp(56px,14vw,84px);font-weight:900;line-height:1;text-align:center;letter-spacing:.02em}
+.big{font-size:clamp(40px,10vw,64px);font-weight:900;line-height:1;text-align:center;letter-spacing:.02em;white-space:nowrap}
+.histhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.acc{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .big.up{color:var(--pos)}
 .big.down{color:var(--neg)}
 .big.wait{color:var(--muted)}
@@ -47,7 +49,7 @@ td.t{color:var(--muted);font-size:13px}
   </section>
 
   <section class="frame" aria-label="Lịch sử">
-    <h2>Lịch sử</h2>
+    <div class="histhead"><h2>Lịch sử</h2><span class="acc" id="accLabel"></span></div>
     <table>
       <thead><tr><th>Phiên (UTC)</th><th>Dự đoán</th><th>Kết quả</th></tr></thead>
       <tbody id="rows"></tbody>
@@ -69,11 +71,15 @@ function leanOf(pred) {
   if (pred.pUp != null) return pred.pUp >= 0.5 ? "UP" : "DOWN";
   return null;
 }
-function dirCell(value) {
+function dirCell(value, pct) {
   const td = document.createElement("td");
   td.className = "dir " + (value === "UP" ? "up" : value === "DOWN" ? "down" : "none");
-  td.textContent = value || "—";
+  td.textContent = value ? (value + (pct != null ? " " + Math.round(pct * 100) + "%" : "")) : "—";
   return td;
+}
+function confPct(lean, pUp) {
+  if (lean == null || pUp == null) return null;
+  return lean === "UP" ? pUp : 1 - pUp;
 }
 
 function render(d) {
@@ -83,13 +89,17 @@ function render(d) {
   const lean = leanOf(pred);
 
   const big = document.getElementById("big");
-  big.textContent = lean || "—";
+  const bigPct = lean && pred ? confPct(lean, pred.pUp) : null;
+  big.textContent = lean ? (lean + (bigPct != null ? " · " + Math.round(bigPct * 100) + "%" : "")) : "—";
   big.className = "big " + (lean === "UP" ? "up" : lean === "DOWN" ? "down" : "wait");
   document.getElementById("roundLabel").textContent = fmtRange(curRound) + " UTC";
 
   const tbody = document.getElementById("rows");
   tbody.innerHTML = "";
   const rounds = (d.rounds || []).filter(g => g && (g.leanFrozen || leanOf(g.frozen)));
+  const scored = rounds.filter(g => g.roundOutcome && (g.leanFrozen || leanOf(g.frozen)));
+  const correct = scored.filter(g => (g.leanFrozen || leanOf(g.frozen)) === g.roundOutcome).length;
+  document.getElementById("accLabel").textContent = scored.length ? ("Đúng " + Math.round(correct / scored.length * 100) + "%") : "";
   if (!rounds.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
@@ -102,7 +112,8 @@ function render(d) {
     const tr = document.createElement("tr");
     const t = document.createElement("td");
     t.className = "t"; t.textContent = fmtRange(g.roundStart);
-    tr.append(t, dirCell(g.leanFrozen || leanOf(g.frozen)), dirCell(g.roundOutcome || null));
+    const leanName = g.leanFrozen || leanOf(g.frozen);
+    tr.append(t, dirCell(leanName, confPct(leanName, g.pUpFrozen ?? (g.frozen ? g.frozen.pUp : null))), dirCell(g.roundOutcome || null));
     tbody.appendChild(tr);
   }
 }
