@@ -28,6 +28,7 @@ const SLIP_ALLOW = parseFloat(process.env.SLIP_ALLOW || "0.01");
 const ROUND_MS = 300000;
 const SIGNALS = join(HERE, "paper_signals.jsonl");
 const EVALUATIONS = join(HERE, "paper_evaluations.jsonl");
+const ROUND_REPORTS = join(HERE, "paper_round_reports.jsonl");
 const TRADES = join(HERE, "paper_trades.jsonl");
 const STATEF = join(HERE, "paper_state.json");
 const ALERTS_STATE = join(HERE, "paper_alerts_state.json");
@@ -40,6 +41,7 @@ if (MODE === "live") {
 
 let openPos = {};          // roundStart -> position
 let alerts = {};           // roundStart -> active alert (signalId/expiresAt/status)
+let curRoundStats = null;  // tong hop theo phien de bao cao cuoi moi vong 5 phut
 let spotCache = { at: 0, candles: [] };
 let futCache = { at: 0, candles: [] };
 let sigmaCache = { at: 0, value: null };
@@ -173,10 +175,38 @@ async function settlePosition(roundStart) {
   await saveState();
 }
 
+async function emitRoundReport(stats) {
+  if (!stats) return;
+  let endPrice = null;
+  try {
+    const cs = await getCandles("spot").catch(() => []);
+    const lastC = cs.find(c => c.t === stats.roundStart + ROUND_MS - 60000);
+    if (lastC) endPrice = lastC.c;
+  } catch (e) {}
+  const outcome = endPrice == null || stats.strike == null ? null : (endPrice >= stats.strike ? "UP" : "DOWN");
+  const lean = stats.lastPUp == null ? null : (stats.lastPUp >= 0.5 ? "UP" : "DOWN");
+  const rec = {
+    type: "ROUND_REPORT", roundStart: stats.roundStart, roundEnd: stats.roundStart + ROUND_MS,
+    strike: stats.strike, evals: stats.evals,
+    bestEdgeUp: stats.bestEdgeUp, bestEdgeDown: stats.bestEdgeDown,
+    lean, pUpFinal: stats.lastPUp,
+    actionTaken: stats.opened ? "OPENED" : "NO_TRADE",
+    endPriceProxy: endPrice, outcomeProxy: outcome,
+    correctLean: outcome && lean ? (lean === outcome) : null,
+    reportedAt: Date.now(),
+  };
+  await logLine(ROUND_REPORTS, rec);
+  console.log(`[ROUND REPORT] ${new Date(stats.roundStart).toISOString().slice(11, 16)} lean=${lean || "—"} pUp=${stats.lastPUp != null ? stats.lastPUp.toFixed(3) : "—"} bestEdgeUp=${stats.bestEdgeUp ?? "—"} bestEdgeDown=${stats.bestEdgeDown ?? "—"} action=${rec.actionTaken} outcomeProxy=${outcome || "—"} correctLean=${rec.correctLean}`);
+}
+
 async function poll() {
   const now = Date.now();
   const roundStart = Math.floor(now / ROUND_MS) * ROUND_MS;
   const roundEnd = roundStart + ROUND_MS;
+  if (!curRoundStats || curRoundStats.roundStart !== roundStart) {
+    if (curRoundStats) await emitRoundReport(curRoundStats);
+    curRoundStats = { roundStart, evals: 0, bestEdgeUp: null, bestEdgeDown: null, lastPUp: null, opened: false, strike: null };
+  }
   // Don dep cac vong da ket thuc
   for (const rs of Object.keys(openPos).map(Number)) {
     if (now >= rs + ROUND_MS) await settlePosition(rs);
@@ -256,6 +286,12 @@ async function poll() {
 
   // Vong doi tin hieu: ALERT (phat hanh) -> FILL (paper) khi edge van dung o poll ke tiep;
   // mat edge hoac qua han -> REVOKED/EXPIRED, khong de tin hieu cu bi nham la tin hieu moi.
+  curRoundStats.evals += 1;
+  curRoundStats.lastPUp = pUp;
+  curRoundStats.strike = strike;
+  if (decision.edgeUp != null) curRoundStats.bestEdgeUp = curRoundStats.bestEdgeUp == null ? decision.edgeUp : Math.max(curRoundStats.bestEdgeUp, decision.edgeUp);
+  if (decision.edgeDown != null) curRoundStats.bestEdgeDown = curRoundStats.bestEdgeDown == null ? decision.edgeDown : Math.max(curRoundStats.bestEdgeDown, decision.edgeDown);
+  if (openPos[roundStart]) curRoundStats.opened = true;
   let alert = alerts[roundStart];
   if (alert && alert.status === "ACTIVE" && decision.action !== "NO_TRADE" && alert.side !== decision.action) {
     alert.status = "REVOKED";
