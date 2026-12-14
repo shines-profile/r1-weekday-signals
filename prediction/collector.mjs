@@ -230,8 +230,8 @@ async function pollOnce() {
   const topics = listResp?.data?.marketTopics || listResp?.marketTopics || listResp?.data || [];
   if (!Array.isArray(topics)) return 0;
   let written = 0;
-  const SInfo = await currentUnderlying();
-  const S = SInfo.price;
+  const spotInfo = await fetchSpotPrice().catch(() => null);
+  const chainInfo = await fetchChainlinkBtc().catch(() => null);
   const s1 = await sigma1m();
   const feats = await fetchFeaturesCached();
   for (const topic of topics) {
@@ -263,6 +263,11 @@ async function pollOnce() {
     const endMs = +((vd.endDate || d.endDate || topic.endDate) || 0);
     const feeRate = (topic.feeRateBps ?? d.feeRateBps ?? 200) / 10000;
     const tauSec = endMs > Date.now() ? (endMs - Date.now()) / 1000 : null;
+    // Gia cho mo hinh theo dung nguon quyet toan cua hop dong: CHAINLINK -> Chainlink, BINANCE -> Spot.
+    const provider = vd.priceFeedProvider || null;
+    const S = provider === "BINANCE" ? (spotInfo?.price ?? chainInfo?.price)
+      : (chainInfo?.price ?? spotInfo?.price);
+    const SSource = provider === "BINANCE" ? "BINANCE_SPOT" : (chainInfo ? "CHAINLINK_BSC_ONCHAIN" : "BINANCE_SPOT_PROXY");
     let pUp = null;
     if (S && K && tauSec && s1) {
       const sigmaTau = s1 * Math.sqrt(Math.max(tauSec, 1) / 60);
@@ -283,13 +288,16 @@ async function pollOnce() {
       upMarketId: upO ? upO.marketId : null, downMarketId: downO ? downO.marketId : null,
       upTokenId: upO ? upO.tokenId : null, downTokenId: downO ? downO.tokenId : null,
       vendor, slippageBps: topic.slippageBps ?? d.slippageBps ?? null,
-      underlyingPrice: S, priceSource: SInfo.source, chainlinkUpdatedAt: SInfo.updatedAtMs,
+      underlyingPrice: S, priceSource: SSource,
+      spotPrice: spotInfo?.price ?? null,
+      chainlinkPrice: chainInfo?.price ?? null,
+      chainlinkUpdatedAt: chainInfo?.updatedAtMs ?? null,
       features: feats,
-      featureAsOf: (feats && feats.asOf) || SInfo.updatedAtMs || Date.now(),
-      chainlink: SInfo.source === "CHAINLINK_BSC_ONCHAIN" ? {
-        roundId: SInfo.roundId, answerRaw: SInfo.answerRaw, startedAtMs: SInfo.startedAtMs,
-        updatedAtMs: SInfo.updatedAtMs, answeredInRound: SInfo.answeredInRound,
-        decimals: SInfo.decimals, ageMs: SInfo.ageMs, continuityOk: SInfo.continuityOk,
+      featureAsOf: (feats && feats.asOf) || chainInfo?.updatedAtMs || Date.now(),
+      chainlink: chainInfo ? {
+        roundId: chainInfo.roundId, answerRaw: chainInfo.answerRaw, startedAtMs: chainInfo.startedAtMs,
+        updatedAtMs: chainInfo.updatedAtMs, answeredInRound: chainInfo.answeredInRound,
+        decimals: chainInfo.decimals, ageMs: chainInfo.ageMs, continuityOk: chainInfo.continuityOk,
       } : null,
       tauSec, sigma1m: s1, modelProbUp: pUp,
       edgeUp: pUp != null && upAsk != null ? +(pUp - upAsk - feeRate - SLIP_ALLOW).toFixed(4) : null,

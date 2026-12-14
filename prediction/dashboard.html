@@ -69,7 +69,7 @@ h2{font-size:17px;margin:4px 0 0}
 
 <script>
 "use strict";
-const state = { data: null, price: null, chainlink: null };
+const state = { data: null, price: null, chainlink: null, spotPrice: null, spotUpdatedAtMs: null };
 let chainDecimals = 8;
 
 function fmtPrice(v) {
@@ -114,12 +114,12 @@ function render() {
   card.innerHTML = "";
   const coin = document.createElement("div"); coin.className = "coin"; coin.textContent = "BTCUSDT · BINANCE PREDICTION 5 PHÚT";
   const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain";
-  priceEl.textContent = fmtPrice(state.chainlink ? state.chainlink.price : state.price);
+  priceEl.textContent = fmtPrice(state.spotPrice ?? (state.chainlink ? state.chainlink.price : state.price));
   const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain";
-  upd.textContent = state.chainlink ? ("Chainlink (quyết toán) · cập nhật " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Đang lấy giá Chainlink…";
-  const futEl = document.createElement("div"); futEl.className = "upd"; futEl.id = "futMain";
-  futEl.textContent = "Futures (tham khảo): " + fmtPrice(state.price);
-  card.append(coin, priceEl, upd, futEl);
+  upd.textContent = state.spotPrice != null ? ("Spot Binance · cập nhật " + fmtMs(state.spotUpdatedAtMs) + " UTC") : "Đang kết nối Spot Binance…";
+  const clEl = document.createElement("div"); clEl.className = "upd"; clEl.id = "clMain";
+  clEl.textContent = state.chainlink ? ("Chainlink (đối chiếu quyết toán): " + fmtPrice(state.chainlink.price) + " · " + fmtMs(state.chainlink.updatedAtMs) + " UTC") : "Chainlink (đối chiếu): đang lấy…";
+  card.append(coin, priceEl, upd, clEl);
   const badge = document.createElement("div");
   if (d.open.length) {
     const t = d.open[0];
@@ -135,6 +135,12 @@ function render() {
     badge.className = "badge none";
     badge.textContent = "CHƯA CÓ LỆNH MỞ";
     card.appendChild(badge);
+    if (d.lastEvaluation) {
+      const ev = d.lastEvaluation;
+      kv(card, "Đánh giá gần nhất", ev.action + " · " + fmtT(ev.ts));
+      kv(card, "Edge UP / DOWN", (ev.edgeUp ?? "—") + " / " + (ev.edgeDown ?? "—"));
+      kv(card, "Lý do", (ev.reasons || []).join(", ") || "—");
+    }
     if (d.lastSignal) {
       kv(card, "Tín hiệu gần nhất", d.lastSignal.side + " lúc " + fmtT(d.lastSignal.entryTime));
       kv(card, "Giá mua (ask)", Number(d.lastSignal.ask).toFixed(3));
@@ -200,32 +206,35 @@ async function pollChainlink() {
     const price = Number(answer) / 10 ** chainDecimals;
     const updatedAtMs = Number(BigInt("0x" + word(3))) * 1000;
     state.chainlink = { price, updatedAtMs };
-    const el = document.getElementById("priceMain");
-    if (el) el.textContent = fmtPrice(price);
-    const upd = document.getElementById("updMain");
-    if (upd) upd.textContent = "Chainlink (quyết toán) · cập nhật " + fmtMs(updatedAtMs) + " UTC";
+    const cl = document.getElementById("clMain");
+    if (cl) cl.textContent = "Chainlink (đối chiếu quyết toán): " + fmtPrice(price) + " · " + fmtMs(updatedAtMs) + " UTC";
+    if (state.spotPrice == null) {
+      const el = document.getElementById("priceMain");
+      if (el) el.textContent = fmtPrice(price);
+      const upd = document.getElementById("updMain");
+      if (upd) upd.textContent = "Chainlink (tạm thay Spot) · cập nhật " + fmtMs(updatedAtMs) + " UTC";
+    }
   } catch (e) { /* giu nguyen gia cu */ }
 }
 
 function connectPriceWS() {
   // Kanh trade (tung lenh khop that) thay vi aggTrade (khong co du lieu tren Futures tu may nay).
-  const ws = new WebSocket("wss://fstream.binance.com/stream?streams=btcusdt@trade");
+  const ws = new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@trade");
   let lastPaint = 0, pending = null;
   const paint = (m) => {
     lastPaint = Date.now();
+    state.spotPrice = +m.p;
+    state.spotUpdatedAtMs = +m.T;
     state.price = +m.p;
-    const fut = document.getElementById("futMain");
-    if (fut) fut.textContent = "Futures (tham khảo): " + fmtPrice(+m.p) + " · " + fmtMs(+m.T) + " UTC";
-    if (!state.chainlink) {
-      const el = document.getElementById("priceMain");
-      if (el) el.textContent = fmtPrice(+m.p);
-      const upd = document.getElementById("updMain");
-      if (upd) upd.textContent = "Futures (tạm thay Chainlink) · cập nhật " + fmtMs(+m.T) + " UTC";
-    }
+    const el = document.getElementById("priceMain");
+    if (el) el.textContent = fmtPrice(+m.p);
+    const upd = document.getElementById("updMain");
+    if (upd) upd.textContent = "Spot Binance · cập nhật " + fmtMs(+m.T) + " UTC";
   };
   ws.onmessage = (ev) => {
     try {
-      const m = JSON.parse(ev.data).data;
+      const rawMsg = JSON.parse(ev.data);
+      const m = rawMsg.data || rawMsg;
       if (!m || m.e !== "trade") return;
       pending = m;
       if (Date.now() - lastPaint >= 100) paint(m);

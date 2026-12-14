@@ -27,6 +27,7 @@ const EDGE_THR = parseFloat(process.env.EDGE_THRESHOLD || "0.03");
 const SLIP_ALLOW = parseFloat(process.env.SLIP_ALLOW || "0.01");
 const ROUND_MS = 300000;
 const SIGNALS = join(HERE, "paper_signals.jsonl");
+const EVALUATIONS = join(HERE, "paper_evaluations.jsonl");
 const TRADES = join(HERE, "paper_trades.jsonl");
 const STATEF = join(HERE, "paper_state.json");
 const API_MODE = Boolean(API_KEY && API_SECRET);
@@ -90,11 +91,18 @@ async function sigma1mSpot() {
 }
 
 async function currentUnderlying() {
-  try { const c = await fetchChainlinkBtc(); return { price: c.price, source: c.source, updatedAtMs: c.updatedAtMs }; } catch (e) {}
+  // Chuan hoa: gia quyet dinh lay tu Binance Spot BTCUSDT (strike cung tu Spot).
+  // Chainlink on-chain chi ghi de doi chieu quyet toan, khong dung lam gia chinh.
+  let spot = null, chain = null;
   try {
     const r = await (await fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT")).json();
-    return { price: parseFloat(r.price), source: "BINANCE_SPOT_PROXY", updatedAtMs: Date.now() };
-  } catch (e) { return { price: null, source: null, updatedAtMs: null }; }
+    const p = parseFloat(r.price);
+    if (isFinite(p)) spot = { price: p, source: "BINANCE_SPOT", updatedAtMs: Date.now() };
+  } catch (e) {}
+  try { const c = await fetchChainlinkBtc(); chain = { price: c.price, updatedAtMs: c.updatedAtMs }; } catch (e) {}
+  if (spot) return { ...spot, chainlinkPrice: chain?.price ?? null, chainlinkUpdatedAtMs: chain?.updatedAtMs ?? null };
+  if (chain) return { price: chain.price, source: "CHAINLINK_BSC_ONCHAIN", updatedAtMs: chain.updatedAtMs, chainlinkPrice: chain.price, chainlinkUpdatedAtMs: chain.updatedAtMs };
+  return { price: null, source: null, updatedAtMs: null, chainlinkPrice: null, chainlinkUpdatedAtMs: null };
 }
 
 async function fetchOrderBookBest(vendor, marketId, tokenId) {
@@ -153,12 +161,12 @@ async function poll() {
   }
   const und = await currentUnderlying();
   const S = und.price;
-  if (!S) return;
+  if (!S) { await logLine(EVALUATIONS, { ts: now, roundStart, action: "NO_TRADE", reasons: ["missing_underlying"], mode }); return; }
   const spot = await getCandles("spot").catch(() => []);
   const fut = await getCandles("fut").catch(() => []);
   const feats = computeFeatures({ spotCandles: spot, futuresCandles: fut, nowMs: now });
   const s1 = await sigma1mSpot();
-  if (!s1) return;
+  if (!s1) { await logLine(EVALUATIONS, { ts: now, roundStart, action: "NO_TRADE", reasons: ["missing_sigma"], mode, priceSource: und.source }); return; }
   const tauSec = Math.max((roundEnd - now) / 1000, 1);
 
   let strike = null, upAsk = null, downAsk = null, feeRate = 0.02, topicId = null, provider = null, upMarketId = null, downMarketId = null;
@@ -214,6 +222,12 @@ async function poll() {
   const pUp = modelProbUp(S, strike, sigmaTau);
   const quality = (mode === "PAPER_API" && (upAsk == null || downAsk == null || !provider)) ? "INCOMPLETE" : "VERIFIED";
   const decision = decide({ pUp, upAsk, downAsk, feeRate, slipAllow: mode === "SIMULATED" ? 0 : SLIP_ALLOW, edgeThreshold: EDGE_THR, dataQuality: quality });
+  await logLine(EVALUATIONS, {
+    ts: now, roundStart, S, strike, pUp, upAsk, downAsk,
+    edgeUp: decision.edgeUp, edgeDown: decision.edgeDown,
+    action: decision.action, reasons: decision.reasons, mode,
+    priceSource: und.source, chainlinkPrice: und.chainlinkPrice ?? null,
+  });
   if (decision.action !== "NO_TRADE" && !openPos[roundStart]) {
     const ask = decision.action === "UP" ? upAsk : downAsk;
     openPos[roundStart] = {
