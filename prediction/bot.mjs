@@ -88,7 +88,7 @@ async function getCandles(kind) {
   const cache = kind === "spot" ? spotCache : futCache;
   if (cache.candles.length && Date.now() - cache.at < 60000) return cache.candles;
   const url = kind === "spot"
-    ? "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=300"
+    ? "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1500"
     : "https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=300";
   const rows = await (await fetch(url)).json();
   const candles = mapKlines(rows);
@@ -100,8 +100,9 @@ async function sigma1mSpot() {
   if (sigmaCache.value && Date.now() - sigmaCache.at < 60000) return sigmaCache.value;
   const cs = await getCandles("spot");
   if (cs.length < 30) return null;
-  const rets = [];
-  for (let i = 1; i < cs.length; i++) rets.push(Math.log(cs[i].c / cs[i - 1].c));
+  const allRets = [];
+  for (let i = 1; i < cs.length; i++) allRets.push(Math.log(cs[i].c / cs[i - 1].c));
+  const rets = allRets.slice(-60); // bien dong mo hinh: dung 60 phut gan nhat (khac han cua so 24h cua thi truong mo phong)
   const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
   const sd = Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / rets.length);
   sigmaCache = { at: Date.now(), value: sd };
