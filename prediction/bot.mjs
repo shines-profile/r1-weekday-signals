@@ -250,6 +250,7 @@ async function poll() {
     edgeUp: decision.edgeUp, edgeDown: decision.edgeDown,
     action: decision.action, reasons: decision.reasons, warnings, mode,
     priceSource: und.source, chainlinkPrice: und.chainlinkPrice ?? null,
+    features: feats,
   });
 
   // Vong doi tin hieu: ALERT (phat hanh) -> FILL (paper) khi edge van dung o poll ke tiep;

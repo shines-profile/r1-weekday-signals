@@ -54,6 +54,8 @@ async function buildState() {
     activeAlerts,
     rounds,
     lastEvaluation: evaluations.length ? evaluations[evaluations.length - 1] : null,
+    evaluationsCount: evaluations.length,
+    signalsCount: signals.length,
     signals: signals.slice(-50),
     trades: trades.slice().sort((a, b) => b.entryTime - a.entryTime),
     stats: {
