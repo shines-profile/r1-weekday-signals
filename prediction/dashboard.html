@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>5M-DP Paper Bot — Tín hiệu BTC Up/Down</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--ink:#101828;--muted:#667085;--line:#d0d5dd;--accent:#175cd3;--pos:#067647;--neg:#b42318;--chip:#eef2ff;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0c1116;--surface:#141b22;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3540;--accent:#6ea8ff;--pos:#32d583;--neg:#f97066;--chip:#1d2b45;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1116;--surface:#141b22;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3540;--accent:#6ea8ff;--pos:#32d583;--neg:#f97066;--chip:#1d2b45;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px}
+main{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:23px;margin:0}
+h2{font-size:17px;margin:4px 0 0}
+.sub,.status{color:var(--muted);font-size:13px;line-height:1.55;margin:6px 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat .k{color:var(--muted);font-size:12px;font-weight:650}
+.stat .v{font-size:21px;font-weight:760;margin-top:2px;font-variant-numeric:tabular-nums}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.coin{font-size:14px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+.price{font-size:32px;font-weight:800;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.upd{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.badge{display:block;text-align:center;border-radius:10px;padding:12px;font-weight:800;font-size:16px;margin-top:12px;background:var(--chip);color:var(--accent)}
+.badge.up{background:var(--pos);color:#fff}
+.badge.down{background:var(--neg);color:#fff}
+.badge.none{background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px dashed var(--line);padding-top:9px;margin-top:9px;font-variant-numeric:tabular-nums}
+.kv span:first-child{color:var(--muted)}
+.kv b{text-align:right}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.hrow:last-child{border-bottom:0}
+.hrow .t{color:var(--muted);font-size:12px;min-width:132px}
+.hrow .p{font-variant-numeric:tabular-nums}
+.res{margin-left:auto;font-weight:800;padding:4px 10px;border-radius:999px;font-size:13px}
+.res.w{background:#ecfdf3;color:var(--pos)}
+.res.l{background:#fef3f2;color:var(--neg)}
+.res.o{background:var(--chip);color:var(--accent)}
+@media (prefers-color-scheme: dark){.res.w{background:#12312a}.res.l{background:#3a1712}}
+.foot{color:var(--muted);font-size:12px;line-height:1.6}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>5M-DP — Bot Prediction BTC 5 phút</h1>
+    <p class="sub">Mỗi vòng chỉ ba trạng thái: **UP**, **DOWN** hoặc **NO TRADE**. Bot chỉ vào lệnh giấy khi edge so với giá mua thật vượt phí.</p>
+    <p class="status" id="statusLine">Đang tải…</p>
+  </div>
+
+  <section class="stats" id="statsGrid" aria-label="Thống kê lệnh bot đã tạo"></section>
+
+  <section>
+    <h2>Tín hiệu hiện tại</h2>
+    <div class="card" id="signalCard" style="margin-top:10px"></div>
+  </section>
+
+  <section>
+    <h2>Lịch sử lệnh bot đã tạo</h2>
+    <div class="list" id="historyList" style="margin-top:10px"></div>
+  </section>
+
+  <p class="foot">Bảng này chỉ hiển thị lệnh do bot Prediction tự tạo từ lúc khởi động (paper, 1 token/lệnh) — không chứa lịch sử backtest gắn sẵn. Giá trên thẻ cập nhật theo từng lệnh khớp BTCUSDT qua WebSocket kèm mốc mili-giây của sàn. Đây là bản paper theo dõi, không phải lời khuyên đầu tư và chưa dùng tiền thật.</p>
+</main>
+
+<script>
+"use strict";
+const state = { data: null, price: null };
+
+function fmtPrice(v) {
+  if (v == null || isNaN(v)) return "—";
+  return Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+function fmtT(ms) {
+  if (!ms) return "—";
+  const d = new Date(ms), p = n => String(n).padStart(2, "0");
+  return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+}
+function fmtMs(ms) {
+  const d = new Date(ms), p = (n, l) => String(n).padStart(l || 2, "0");
+  return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + "." + p(d.getUTCMilliseconds(), 3);
+}
+
+function kv(card, label, value, cls) {
+  const div = document.createElement("div");
+  div.className = "kv";
+  const s = document.createElement("span"); s.textContent = label;
+  const b = document.createElement("b"); b.textContent = value; if (cls) b.className = cls;
+  div.append(s, b);
+  card.appendChild(div);
+}
+
+function render() {
+  const d = state.data;
+  if (!d) return;
+  const s = d.stats;
+  const cards = [
+    ["Lệnh đã đóng", s.closed],
+    ["Thắng", s.closed ? Math.round(s.wins / s.closed * 100) + "%" : "—"],
+    ["Lãi/lỗ (token)", (s.netTokens >= 0 ? "+" : "") + s.netTokens.toFixed(2)],
+    ["Đang mở", d.open.length],
+  ];
+  document.getElementById("statsGrid").innerHTML = cards.map(([k, v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  document.getElementById("statusLine").innerHTML =
+    "Cập nhật lúc <b>" + new Date(d.generatedAt).toLocaleString("vi-VN") + "</b> · bot Prediction (paper)";
+
+  const card = document.getElementById("signalCard");
+  card.innerHTML = "";
+  const coin = document.createElement("div"); coin.className = "coin"; coin.textContent = "BTCUSDT · BINANCE PREDICTION 5 PHÚT";
+  const priceEl = document.createElement("div"); priceEl.className = "price"; priceEl.id = "priceMain"; priceEl.textContent = fmtPrice(state.price);
+  const upd = document.createElement("div"); upd.className = "upd"; upd.id = "updMain"; upd.textContent = "Giá trực tiếp aggTrade: đang kết nối…";
+  card.append(coin, priceEl, upd);
+  const badge = document.createElement("div");
+  if (d.open.length) {
+    const t = d.open[0];
+    badge.className = "badge " + (t.side === "UP" ? "up" : "down");
+    badge.textContent = "ĐANG MỞ LỆNH " + t.side + " (PAPER)";
+    card.appendChild(badge);
+    kv(card, "Vòng bắt đầu", fmtT(t.roundStart) + " UTC");
+    kv(card, "Giá mua (ask)", Number(t.ask).toFixed(3));
+    kv(card, "Xác suất mô hình P(" + t.side + ")", (t.side === "UP" ? t.pUp : 1 - t.pUp)?.toFixed?.(3) ?? "—");
+    kv(card, "Edge sau phí", (t.edge >= 0 ? "+" : "") + Number(t.edge).toFixed(3));
+    kv(card, "Chế độ", t.mode);
+  } else {
+    badge.className = "badge none";
+    badge.textContent = "CHƯA CÓ LỆNH MỞ";
+    card.appendChild(badge);
+    if (d.lastSignal) {
+      kv(card, "Tín hiệu gần nhất", d.lastSignal.side + " lúc " + fmtT(d.lastSignal.entryTime));
+      kv(card, "Giá mua (ask)", Number(d.lastSignal.ask).toFixed(3));
+      kv(card, "Chế độ", d.lastSignal.mode);
+    } else {
+      const note = document.createElement("div");
+      note.className = "kv"; note.innerHTML = "<span>Bot đang theo dõi từng vòng — sẽ hiện tại đây khi edge đủ lớn.</span>";
+      card.appendChild(note);
+    }
+  }
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById("historyList");
+  list.innerHTML = "";
+  const trades = state.data.trades || [];
+  if (!trades.length) {
+    const d = document.createElement("div");
+    d.className = "hrow";
+    d.textContent = "Chưa có lệnh nào do bot tạo. Lịch sử chỉ gồm các lệnh bot thực sự vào từ lúc khởi động.";
+    list.appendChild(d);
+    return;
+  }
+  for (const t of trades) {
+    const row = document.createElement("div"); row.className = "hrow";
+    const time = document.createElement("span"); time.className = "t"; time.textContent = fmtT(t.entryTime) + " UTC";
+    const side = document.createElement("span"); side.style.fontWeight = "800"; side.textContent = t.side;
+    const prices = document.createElement("span"); prices.className = "p";
+    prices.textContent = "ask " + Number(t.ask).toFixed(3) + " → kết quả " + (t.label || "—") + " (" + Number(t.endPrice).toFixed(2) + ")";
+    const res = document.createElement("span");
+    if (t.pnlTokens > 0) { res.className = "res w"; res.textContent = "THẮNG +" + t.pnlTokens.toFixed(2); }
+    else if (t.pnlTokens < 0) { res.className = "res l"; res.textContent = "THUA " + t.pnlTokens.toFixed(2); }
+    else { res.className = "res o"; res.textContent = "HÒA"; }
+    row.append(time, side, prices, res);
+    list.appendChild(row);
+  }
+}
+
+async function loadData() {
+  const res = await fetch("/api/state?t=" + Date.now(), { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  state.data = await res.json();
+  for (const o of state.data.open || []) { /* price handled by WS below */ }
+  render();
+}
+
+function connectPriceWS() {
+  const ws = new WebSocket("wss://fstream.binance.com/stream?streams=btcusdt@aggTrade");
+  ws.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data).data;
+      if (!m || m.e !== "aggTrade") return;
+      state.price = +m.p;
+      const el = document.getElementById("priceMain");
+      if (el) el.textContent = fmtPrice(+m.p);
+      const upd = document.getElementById("updMain");
+      if (upd) upd.textContent = "Giá trực tiếp · cập nhật " + fmtMs(+m.T) + " UTC";
+    } catch (e) {}
+  };
+  ws.onclose = () => setTimeout(connectPriceWS, 3000);
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+}
+
+async function boot() {
+  try {
+    await loadData();
+    connectPriceWS();
+    setInterval(loadData, 10000);
+  } catch (e) {
+    document.getElementById("statusLine").textContent = "Không tải được dữ liệu bot (" + e.message + ") — kiểm tra dashboard server đang chạy.";
+  }
+}
+boot();
+</script>
+</body>
+</html>
