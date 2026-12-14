@@ -95,6 +95,21 @@ async function buildState() {
       wins: trades.filter(t => t.pnlTokens > 0).length,
       netTokens: +trades.reduce((a, t) => a + t.pnlTokens, 0).toFixed(4),
     },
+    // So theo doi noi bo (API, khong hien thi tren giao dien): ti le du doan dung/sai theo phien da chot.
+    scoreboard: (() => {
+      let scored = 0, correct = 0;
+      for (const [rs, p] of predByRound) {
+        const out = reportByRound.get(rs)?.outcomeProxy || tradeByRound.get(rs)?.label || null;
+        if (out && p.lean) { scored++; if (p.lean === out) correct++; }
+      }
+      return {
+        predictedRounds: predictions.length,
+        scored,
+        correct,
+        wrong: scored - correct,
+        accuracy: scored ? +(correct / scored).toFixed(4) : null,
+      };
+    })(),
   };
 }
 
