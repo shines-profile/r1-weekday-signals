@@ -1,5 +1,5 @@
 {
- "generatedAt": 1797389747660,
+ "generatedAt": 1797429594876,
  "liveStart": 1797199283133,
  "strategy": "R1 Weekday first-touch funding fade SHORT (Mon-Wed UTC), SL2ATR TP2R",
  "stats": {
@@ -13,7 +13,7 @@
  "coins": [
   {
    "symbol": "BTCUSDT",
-   "price": 45716.6,
+   "price": 44281.3,
    "openTrade": null,
    "lastTrade": null,
    "lastFundingRate": 0.00003966,
@@ -22,7 +22,7 @@
   },
   {
    "symbol": "XRPUSDT",
-   "price": 0.7454,
+   "price": 0.7411,
    "openTrade": null,
    "lastTrade": null,
    "lastFundingRate": 0.00001357,
