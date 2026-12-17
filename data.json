@@ -1,34 +1,82 @@
 {
- "generatedAt": 1797521110450,
+ "generatedAt": 1797549508028,
  "liveStart": 1797199283133,
  "strategy": "R1 Weekday first-touch funding fade SHORT (Mon-Wed UTC), SL2ATR TP2R",
  "stats": {
-  "closed": 0,
+  "closed": 2,
   "winRate": 0,
-  "netR": 0,
-  "pf": null,
-  "avgR": 0,
-  "maxDDR": 0
+  "netR": -2.08,
+  "pf": 0,
+  "avgR": -1.042,
+  "maxDDR": 2.1
  },
  "coins": [
   {
    "symbol": "BTCUSDT",
-   "price": 44020.3,
+   "price": 45716.2,
    "openTrade": null,
-   "lastTrade": null,
-   "lastFundingRate": 0.00003966,
-   "lastFundingTime": 1796054400000,
-   "nextFundingTime": 1796083200000
+   "lastTrade": {
+    "sym": "BTCUSDT",
+    "entryTime": 1797382800000,
+    "exitTime": 1797505200000,
+    "fundingTime": 1797379200001,
+    "fr": 0.0001,
+    "entry": 44450.9,
+    "sl": 45597.65714285714,
+    "tp": 42157.38571428572,
+    "exitPrice": 45597.65714285714,
+    "kind": "SL",
+    "gross": -1.0079,
+    "fee": 0.039,
+    "fundingR": 0.008,
+    "net": -1.0389
+   },
+   "lastFundingRate": 0.00006037,
+   "lastFundingTime": 1797523200002,
+   "nextFundingTime": 1797552000000
   },
   {
    "symbol": "XRPUSDT",
-   "price": 0.7331,
+   "price": 0.7771,
    "openTrade": null,
    "lastTrade": null,
-   "lastFundingRate": 0.00001357,
-   "lastFundingTime": 1796054400000,
-   "nextFundingTime": 1796083200000
+   "lastFundingRate": 0.0001,
+   "lastFundingTime": 1797523200002,
+   "nextFundingTime": 1797552000000
   }
  ],
- "trades": []
+ "trades": [
+  {
+   "sym": "BTCUSDT",
+   "entryTime": 1797382800000,
+   "exitTime": 1797505200000,
+   "fundingTime": 1797379200001,
+   "fr": 0.0001,
+   "entry": 44450.9,
+   "sl": 45597.65714285714,
+   "tp": 42157.38571428572,
+   "exitPrice": 45597.65714285714,
+   "kind": "SL",
+   "gross": -1.0079,
+   "fee": 0.039,
+   "fundingR": 0.008,
+   "net": -1.0389
+  },
+  {
+   "sym": "BTCUSDT",
+   "entryTime": 1797325200000,
+   "exitTime": 1797339600000,
+   "fundingTime": 1797321600001,
+   "fr": 0.0001,
+   "entry": 44556.3,
+   "sl": 45776.41428571429,
+   "tp": 42116.071428571435,
+   "exitPrice": 45776.41428571429,
+   "kind": "SL",
+   "gross": -1.0074,
+   "fee": 0.0367,
+   "fundingR": 0,
+   "net": -1.0442
+  }
+ ]
 }
